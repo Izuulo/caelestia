@@ -45,3 +45,13 @@ hl.bind("SUPER + CTRL + ALT + Y", hl.dsp.exec_cmd(dots .. " switch yomichi"))   
 
 -- dots switch overlay: kitty-like glass over the wallpaper, faded in and out by Hyprland (as in yomichi)
 hl.layer_rule({ match = { namespace = "dots-switch" }, blur = true, animation = "fade" })
+
+-- ## Look
+-- kitty draws its own see-through background, so Hyprland keeps it opaque and its text stays crisp.
+hl.window_rule({ match = { class = "kitty" }, opacity = "1.0 override" })
+hl.env("CAELESTIA_KITTY", home .. "/.config/caelestia/kitty.conf")   -- the main kitty.conf includes it: 0.65 glass
+-- Colours follow the wallpaper: Caelestia's dynamic scheme, pastel (tonalspot), always dark (bin/caelestia-look-init;
+-- `caelestia wallpaper -N` keeps it up to date without switching to light mode on a light wallpaper).
+hl.on("hyprland.start", function()
+    hl.exec_cmd(qsbin .. "/caelestia-look-init")
+end)

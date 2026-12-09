@@ -1,0 +1,12 @@
+{
+    "appearance": {
+        "transparency": {
+            "enabled": true,
+            "base": 0.65,
+            "layers": 0.4
+        }
+    },
+    "services": {
+        "smartScheme": false
+    }
+}

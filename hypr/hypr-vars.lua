@@ -1,6 +1,17 @@
 -- Caelestia variable overrides (loaded by Caelestia's hyprland.lua from ~/.config/caelestia/hypr-vars.lua,
 -- which dots links here). Same apps as yomichi, so trying Caelestia doesn't mean new apps.
+-- The wallpaper's colours (caelestia scheme: dynamic, tonalspot, dark), rewritten on every wallpaper change.
+local scheme = require("scheme.current")
+
 return {
+    -- Look: see-through, blurred windows with a 2px border in the wallpaper's colour on the focused one
+    windowBorderSize           = 2,
+    activeWindowBorderColour   = "rgba(" .. scheme.primary .. "ff)",
+    inactiveWindowBorderColour = "rgba(" .. scheme.onSurfaceVariant .. "11)",
+    windowOpacity              = 0.92,     -- apps without their own glass; kitty does its own (hypr-user.lua)
+    blurSize                   = 10,
+    blurPasses                 = 3,
+
     terminal     = "kitty",
     browser      = "brave --password-store=kwallet6",
     editor       = "zeditor",
