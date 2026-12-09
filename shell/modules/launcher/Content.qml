@@ -65,7 +65,7 @@ Item {
             const currentItem = list.currentList?.currentItem;
             if (currentItem) {
                 if (list.showWallpapers) {
-                    if (Colours.scheme === "dynamic" && currentItem.modelData.type !== "wallhaven" && currentItem.modelData.path !== Wallpapers.actualCurrent)
+                    if (Colours.scheme === "dynamic" && !currentItem.remote && currentItem.modelData.path !== Wallpapers.actualCurrent)
                         Wallpapers.previewColourLock = true;
                     if (currentItem.modelData.type)
                         WallMeta.apply(currentItem.modelData);
@@ -90,8 +90,8 @@ Item {
         Keys.onEscapePressed: root.screenState.launcher = false
 
         Keys.onPressed: event => {
-            // Izuulo/caelestia: shift ↵ in the Wallhaven tab downloads without applying; the launcher stays open
-            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ShiftModifier) && list.showWallpapers && WallMeta.tab === "wallhaven") {
+            // Izuulo/caelestia: shift ↵ in the Wallhaven / Workshop tab downloads without applying; the launcher stays open
+            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ShiftModifier) && list.showWallpapers && ["wallhaven", "workshop"].includes(WallMeta.tab)) {
                 const item = list.currentList?.currentItem;
                 if (item)
                     WallMeta.download(item.modelData);

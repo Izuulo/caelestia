@@ -2,7 +2,7 @@ pragma Singleton
 
 // Izuulo/caelestia: yomichi's wallpaper data for the >wallpaper strip (rice piece 3, step 1).
 // Reads skwd-daemon (`skwd wall list`: type, tags, colour bucket, favourite, thumbnails) and filters by
-// tab (all / static / video / we / fav), colour bucket (0-11 hues, 12 = grey) and search words (names + tags).
+// tab (all / static / video / we / wallhaven / workshop / fav), colour bucket (0-11 hues, 12 = grey) and search words (names + tags).
 // Without skwd-daemon `available` stays false and the strip shows Caelestia's own list, unfiltered.
 
 import QtQuick
@@ -60,6 +60,29 @@ Singleton {
                 uses: 0
             }))
 
+    // The Workshop tab: Steam Workshop results (Workshop.qml searches; skwd-daemon downloads).
+    readonly property var workshopEntries: Workshop.results.map(r => ({
+                path: r.preview,
+                relativePath: [r.title, r.kind, r.favourites ? Workshop.count(r.favourites) + " ♥" : ""].filter(x => x).join(" · "),
+                key: r.id,
+                size: r.size,
+                type: "workshop",
+                tags: r.tags,
+                bucket: -1,
+                favourite: false,
+                uses: 0
+            }))
+
+    // a Workshop item to apply once skwd-daemon lists it (it adds new items from its folder watcher)
+    property string applyWhenListed: ""
+    property int listTries: 0
+
+    Binding {
+        target: Workshop
+        property: "wanted"
+        value: root.tab === "workshop"
+    }
+
     Binding {
         target: Wallhaven
         property: "wanted"
@@ -75,6 +98,8 @@ Singleton {
     function query(search: string): var {
         if (tab === "wallhaven")
             return wallhavenEntries;
+        if (tab === "workshop")
+            return workshopEntries;
         const words = search.toLowerCase().split(/\s+/).filter(w => w);
         return entries.filter(e => {
             if (tab === "fav" ? !e.favourite : tab !== "all" && e.type !== tab)
@@ -96,6 +121,10 @@ Singleton {
             Wallhaven.download(entry.key, entry.full, true); // applied when it's here (onDownloaded)
             return;
         }
+        if (entry.type === "workshop") {
+            Workshop.download(entry.key, true); // applied once skwd lists it (onDownloaded)
+            return;
+        }
         const we = entry.type === "we";
         if (we ? !entry.weId : entry.type !== "static" && entry.type !== "video" || !entry.file)
             return;
@@ -106,10 +135,26 @@ Singleton {
         fxProc.running = true;
     }
 
-    // shift ↵ in the Wallhaven tab: into the wallpaper folder (and skwd), not applied
+    // shift ↵ in the Wallhaven / Workshop tab: download (into skwd), not applied
     function download(entry: var): void {
         if (entry.type === "wallhaven")
             Wallhaven.download(entry.key, entry.full, false);
+        else if (entry.type === "workshop")
+            Workshop.download(entry.key, false);
+    }
+
+    function applyListed(): void {
+        if (!applyWhenListed)
+            return;
+        const e = extras.find(x => x.weId === applyWhenListed);
+        if (e) {
+            applyWhenListed = "";
+            apply(e);
+        } else if (listTries++ < 30) {
+            listRetry.restart(); // skwd is still reading the new item (thumbnail, type)
+        } else {
+            applyWhenListed = "";
+        }
     }
 
     function toggleFavourite(entry: var): void {
@@ -144,6 +189,25 @@ Singleton {
         }
 
         target: Wallhaven
+    }
+
+    Connections {
+        function onDownloaded(id: string, andApply: bool): void {
+            if (andApply) {
+                root.applyWhenListed = id;
+                root.listTries = 0;
+            }
+            root.refresh();
+        }
+
+        target: Workshop
+    }
+
+    Timer {
+        id: listRetry
+
+        interval: 1000
+        onTriggered: root.refresh()
     }
 
     Process {
@@ -198,6 +262,7 @@ Singleton {
                 root.extras = extras;
                 root.available = true;
                 Wallpapers.previewPicture = false; // the outline plays from the picture on screen
+                root.applyListed();
             }
         }
         onExited: code => {

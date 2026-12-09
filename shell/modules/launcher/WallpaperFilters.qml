@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 // Izuulo/caelestia: the filter row above the >wallpaper strip (rice piece 3, layout A).
 // Tabs (All / Pictures / Videos / Engine / Wallhaven / favourites), yomichi's colour buckets, and a count with key hints.
 // In the Wallhaven tab: sort (Toplist / Latest / Relevance) and category (General / Anime / People) chips.
+// In the Workshop tab: sort (Trending / New / Top rated / Popular) and kind (Scenes / Videos) chips instead of colours.
 
 import QtQuick
 import Caelestia.Config
@@ -37,6 +38,10 @@ Item {
             label: "Wallhaven"
         },
         {
+            id: "workshop",
+            label: "Workshop"
+        },
+        {
             id: "fav",
             icon: "favorite"
         }
@@ -57,6 +62,25 @@ Item {
     ]
     readonly property var cats: [Tr.tr("General"), Tr.tr("Anime"), Tr.tr("People")]
     readonly property bool wallhaven: WallMeta.tab === "wallhaven"
+    readonly property bool workshop: WallMeta.tab === "workshop"
+    readonly property var wsSorts: [
+        {
+            id: "trend",
+            label: Tr.tr("Trending")
+        },
+        {
+            id: "new",
+            label: Tr.tr("New")
+        },
+        {
+            id: "toprated",
+            label: Tr.tr("Top rated")
+        },
+        {
+            id: "popular",
+            label: Tr.tr("Popular")
+        }
+    ]
 
     // Material 3 filter chip: secondaryContainer when on, outline when off
     component Chip: StyledRect {
@@ -140,7 +164,7 @@ Item {
         }
 
         Repeater {
-            model: 13
+            model: root.workshop ? 0 : 13
 
             Item {
                 id: dot
@@ -221,6 +245,41 @@ Item {
                 }
             }
         }
+
+        Repeater {
+            model: root.workshop ? root.wsSorts : []
+
+            Chip {
+                required property var modelData
+
+                on: Workshop.sorting === modelData.id
+                label: modelData.label
+                onClicked: Workshop.sorting = modelData.id
+            }
+        }
+
+        Item {
+            visible: root.workshop
+            implicitWidth: Tokens.spacing.small
+            implicitHeight: 1
+        }
+
+        // Scenes / Videos: one of them stays on
+        Chip {
+            visible: root.workshop
+            on: Workshop.scenes
+            label: Tr.tr("Scenes")
+            onClicked: if (Workshop.videos || !on)
+                Workshop.scenes = !on
+        }
+
+        Chip {
+            visible: root.workshop
+            on: Workshop.videos
+            label: Tr.tr("Videos")
+            onClicked: if (Workshop.scenes || !on)
+                Workshop.videos = !on
+        }
     }
 
     StyledText {
@@ -232,7 +291,11 @@ Item {
         anchors.leftMargin: Tokens.spacing.large
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideLeft
-        text: !root.wallhaven ? Tr.tr("%1 of %2  ·  ←→ browse  ·  ↵ apply").arg(root.count).arg(WallMeta.entries.length)
+        text: root.workshop ? (Workshop.error ? Workshop.error
+                : Workshop.loading && !root.count ? Tr.tr("searching the Workshop…")
+                : Workshop.message && Workshop.message !== "Download complete" ? Workshop.message
+                : Tr.tr("%1  ·  ↵ download + apply  ·  shift ↵ download").arg(root.count))
+            : !root.wallhaven ? Tr.tr("%1 of %2  ·  ←→ browse  ·  ↵ apply").arg(root.count).arg(WallMeta.entries.length)
             : Wallhaven.error ? Wallhaven.error
             : Wallhaven.loading && !root.count ? Tr.tr("searching wallhaven.cc…")
             : Tr.tr("%1  ·  ↵ download + apply  ·  shift ↵ download").arg(root.count)
