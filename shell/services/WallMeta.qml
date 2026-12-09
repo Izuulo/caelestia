@@ -58,10 +58,15 @@ Singleton {
         });
     }
 
-    // Pictures go to Caelestia; videos and Engine scenes come in step 4.
+    // Pictures go to Caelestia through yomichi's wallfx: its outline transition plays on its own layer while
+    // Caelestia switches underneath (`wallfx apply`, WALLFX_TARGET=caelestia). Without wallfx it's a plain set.
+    // Videos and Engine scenes come in step 4.
     function apply(entry: var): void {
-        if (entry.type === "static")
-            Wallpapers.setWallpaper(entry.file);
+        if (entry.type !== "static")
+            return;
+        fxProc.file = entry.file;
+        fxProc.running = false;
+        fxProc.running = true;
     }
 
     function toggleFavourite(entry: var): void {
@@ -145,5 +150,23 @@ Singleton {
 
     Process {
         id: favProc
+    }
+
+    // wallfx: $WALLFX, else yomichi's copy (this repo sits in yomichi/external/caelestia), else ~/yomichi's, else PATH.
+    // 127 = no wallfx anywhere.
+    Process {
+        id: fxProc
+
+        property string file
+
+        command: ["sh", "-c", `for f in "$WALLFX" "$(realpath "$1" 2>/dev/null)/../../../shell/wallpicker/wallfx/wallfx" \
+"$HOME/yomichi/shell/wallpicker/wallfx/wallfx" "$(command -v wallfx)"; do
+  [ -n "$f" ] && [ -x "$f" ] && WALLFX_TARGET=caelestia exec "$f" apply "$2"
+done
+exit 127`, "sh", Quickshell.shellDir, file]
+        onExited: code => {
+            if (code !== 0)
+                Wallpapers.setWallpaper(file);
+        }
     }
 }
