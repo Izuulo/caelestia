@@ -40,7 +40,7 @@ Item {
 
             anchors.centerIn: parent
             implicitSize: parent.height
-            shape: MaterialShape.Pill
+            shape: MaterialShape.Circle
             color: Qt.alpha(root.pfpFallbackColour, 1)
             opacity: root.pfpFallbackColour.a
             layer.enabled: true
@@ -50,7 +50,7 @@ Item {
 
                 containmentMask: QtObject {
                     function contains(pt: point): bool {
-                        return shape.contains(pt) && !logoShape.contains(mouse.mapToItem(logoShape, pt)) && !uptimeShape.contains(mouse.mapToItem(uptimeShape, pt));
+                        return shape.contains(pt) && !logoShape.contains(mouse.mapToItem(logoShape, pt));
                     }
                 }
 
@@ -173,37 +173,16 @@ Item {
         }
     }
 
-    MaterialShape {
-        id: uptimeShape
-
-        anchors.bottom: parent.bottom
-        anchors.left: pfpContainer.right
-        anchors.bottomMargin: -Tokens.padding.small // Clamshell is taller than what it is visually
-        anchors.leftMargin: -Tokens.padding.extraLargeIncreased
-        implicitSize: Tokens.sizes.dashboard.uptimeSize + Tokens.padding.small * 2
-        shape: MaterialShape.ClamShell
-        color: Colours.palette.m3tertiaryContainer
-
-        Behavior on color {
-            CAnim {}
-        }
-
-        MaterialIcon {
-            anchors.centerIn: parent
-            text: "clock_arrow_up"
-            color: Colours.palette.m3onTertiaryContainer
-            fontStyle: Tokens.font.icon.medium
-        }
-    }
-
+    // Our look: the name sits beside the pfp where the uptime counter used to be.
     StyledText {
-        anchors.left: uptimeShape.right
-        anchors.verticalCenter: uptimeShape.verticalCenter
+        anchors.left: pfpContainer.right
+        anchors.bottom: parent.bottom
         anchors.leftMargin: Tokens.spacing.small
-        anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.1)
+        anchors.bottomMargin: Tokens.padding.small
 
-        // TRANSLATORS: %1 = system uptime, e.g. "2 days, 3 hours"
-        text: Tr.trCtx("up %1", "system uptime").arg(SysInfo.uptimeShort)
+        text: "Izuulo"
+        color: Colours.palette.m3onSurface
+        font: Tokens.font.title.medium
         width: Tokens.sizes.dashboard.userWidth - x - Tokens.padding.extraLarge
         elide: Text.ElideRight
     }
