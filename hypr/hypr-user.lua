@@ -38,7 +38,16 @@ end)
 
 -- The keys every profile shares (config/hypr/binds-shared.lua). They replace Caelestia's binds on the same keys;
 -- Caelestia's own features on those keys moved to other keys in hypr-vars.lua.
-dofile(yhypr .. "/binds-shared.lua")({ scripts = yhypr .. "/scripts/" })
+-- Ctrl+Super+Left/Right: the shared default steps to the next *occupied* workspace ("m+1"), which does nothing on an
+-- empty desktop, so go to workspace id +/- 1 (1-10, no wrap, empty ones included) like Caelestia's own bar does.
+local function step_workspace(dir)
+    local m = hl.get_active_monitor()
+    local cur = m and m.active_workspace and m.active_workspace.id
+    if not cur or cur < 1 then return end
+    local target = cur + dir
+    if target >= 1 and target <= 10 then hl.dispatch(hl.dsp.focus({ workspace = target })) end
+end
+dofile(yhypr .. "/binds-shared.lua")({ scripts = yhypr .. "/scripts/", step = step_workspace })
 
 -- ## Session
 hl.bind("SUPER + CTRL + ALT + Y", hl.dsp.exec_cmd(dots .. " switch yomichi"))   -- back to the yomichi desktop (dots)
