@@ -20,6 +20,14 @@ Item {
 
     implicitHeight: bar.implicitHeight + bar.anchors.topMargin + indicator.implicitHeight + indicator.anchors.topMargin + separator.implicitHeight
 
+    // Our look: there is no panel behind the dashboard, so the tab bar is a card like the rest.
+    StyledRect {
+        anchors.fill: parent
+
+        radius: Tokens.rounding.medium
+        color: Colours.palette.m3surfaceContainer
+    }
+
     TabBar {
         id: bar
 

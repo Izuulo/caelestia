@@ -16,6 +16,14 @@ Item {
     implicitWidth: Tokens.sizes.dashboard.mediaTabWidth
     implicitHeight: Tokens.sizes.dashboard.mediaTabHeight
 
+    // Our look: no panel behind the dashboard, so the tab content sits on a card.
+    StyledRect {
+        anchors.fill: parent
+
+        radius: Tokens.rounding.medium
+        color: Colours.palette.m3surfaceContainer
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.margins: Tokens.padding.large

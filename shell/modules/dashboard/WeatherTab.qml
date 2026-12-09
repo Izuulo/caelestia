@@ -21,46 +21,56 @@ Item {
         anchors.fill: parent
         spacing: Tokens.spacing.medium
 
-        RowLayout {
-            Layout.leftMargin: Tokens.padding.large
-            Layout.rightMargin: Tokens.padding.large
+        // Our look: no panel behind the dashboard, so the header is a card like the rest.
+        StyledRect {
             Layout.fillWidth: true
+            implicitHeight: header.implicitHeight + Tokens.padding.large * 2
 
-            Column {
-                spacing: Tokens.spacing.extraSmall
+            radius: Tokens.rounding.medium
+            color: Colours.palette.m3surfaceContainer
 
-                StyledText {
-                    text: Weather.city || Tr.tr("Loading...")
-                    font: Tokens.font.body.builders.large.size(28).weight(Font.DemiBold).build()
-                    color: Colours.palette.m3onSurface
+            RowLayout {
+                id: header
+
+                anchors.fill: parent
+                anchors.margins: Tokens.padding.large
+
+                Column {
+                    spacing: Tokens.spacing.extraSmall
+
+                    StyledText {
+                        text: Weather.city || Tr.tr("Loading...")
+                        font: Tokens.font.body.builders.large.size(28).weight(Font.DemiBold).build()
+                        color: Colours.palette.m3onSurface
+                    }
+
+                    StyledText {
+                        text: new Date().toLocaleDateString(Qt.locale(), "dddd, MMMM d")
+                        font: Tokens.font.body.small
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
                 }
 
-                StyledText {
-                    text: new Date().toLocaleDateString(Qt.locale(), "dddd, MMMM d")
-                    font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            Row {
-                spacing: Tokens.spacing.largeIncreased
-
-                WeatherStat {
-                    icon: "wb_twilight"
-                    label: Tr.tr("Sunrise")
-                    value: Weather.sunrise
-                    colour: Colours.palette.m3tertiary
+                Item {
+                    Layout.fillWidth: true
                 }
 
-                WeatherStat {
-                    icon: "bedtime"
-                    label: Tr.tr("Sunset")
-                    value: Weather.sunset
-                    colour: Colours.palette.m3tertiary
+                Row {
+                    spacing: Tokens.spacing.largeIncreased
+
+                    WeatherStat {
+                        icon: "wb_twilight"
+                        label: Tr.tr("Sunrise")
+                        value: Weather.sunrise
+                        colour: Colours.palette.m3tertiary
+                    }
+
+                    WeatherStat {
+                        icon: "bedtime"
+                        label: Tr.tr("Sunset")
+                        value: Weather.sunset
+                        colour: Colours.palette.m3tertiary
+                    }
                 }
             }
         }
@@ -70,7 +80,7 @@ Item {
             implicitHeight: bigInfoRow.implicitHeight + Tokens.padding.small
 
             radius: Tokens.rounding.medium
-            color: Colours.tPalette.m3surfaceContainer
+            color: Colours.palette.m3surfaceContainer
 
             RowLayout {
                 id: bigInfoRow
@@ -130,13 +140,22 @@ Item {
             }
         }
 
-        StyledText {
-            Layout.topMargin: Tokens.spacing.medium
-            Layout.leftMargin: Tokens.padding.medium
+        StyledRect {
             visible: forecastRepeater.count > 0
-            text: Tr.tr("7-day forecast")
-            font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
-            color: Colours.palette.m3onSurface
+            implicitWidth: forecastTitle.implicitWidth + Tokens.padding.large * 2
+            implicitHeight: forecastTitle.implicitHeight + Tokens.padding.small * 2
+
+            radius: Tokens.rounding.medium
+            color: Colours.palette.m3surfaceContainer
+
+            StyledText {
+                id: forecastTitle
+
+                anchors.centerIn: parent
+                text: Tr.tr("7-day forecast")
+                font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
+                color: Colours.palette.m3onSurface
+            }
         }
 
         RowLayout {
@@ -158,7 +177,7 @@ Item {
                     implicitHeight: forecastItemColumn.implicitHeight + Tokens.padding.medium * 2
 
                     radius: Tokens.rounding.medium
-                    color: Colours.tPalette.m3surfaceContainer
+                    color: Colours.palette.m3surfaceContainer
 
                     ColumnLayout {
                         id: forecastItemColumn
@@ -216,7 +235,7 @@ Item {
         Layout.fillWidth: true
         Layout.preferredHeight: 60
         radius: Tokens.rounding.medium
-        color: Colours.tPalette.m3surfaceContainer
+        color: Colours.palette.m3surfaceContainer
 
         Row {
             anchors.centerIn: parent
