@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import M3Shapes
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
@@ -108,26 +107,16 @@ StyledRect {
         }
     }
 
-    MaterialShape {
+    // Our look: the usage figure is plain text, no decorative shape behind it.
+    Item {
         id: usageShape
 
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: Tokens.padding.medium
 
-        implicitSize: Tokens.sizes.dashboard.perfUsageShapeSize
-        color: Colours.palette.m3secondaryContainer
-        shape: {
-            if (root.usage >= 0.8)
-                return MaterialShape.SoftBurst;
-            if (root.usage >= 0.4)
-                return MaterialShape.Sunny;
-            return MaterialShape.Cookie4Sided;
-        }
-
-        Behavior on color {
-            CAnim {}
-        }
+        implicitWidth: Tokens.sizes.dashboard.perfUsageShapeSize
+        implicitHeight: Tokens.sizes.dashboard.perfUsageShapeSize
 
         StyledText {
             id: usageLabel
