@@ -45,6 +45,14 @@ Item {
         }
     }
 
+    Connections {
+        function onCloseRequested(): void {
+            root.screenState.launcher = false;
+        }
+
+        target: Spotlight
+    }
+
     SearchBar {
         id: search
 
@@ -60,6 +68,8 @@ Item {
         bottomPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
 
         placeholderText: Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix)
+
+        onTextChanged: Spotlight.setText(text)
 
         onAccepted: {
             const currentItem = list.currentList?.currentItem;
@@ -77,6 +87,10 @@ Item {
                         currentItem.onClicked();
                     else
                         currentItem.modelData.onClicked(list.currentList);
+                } else if (list.currentList?.state === "spotlight") {
+                    Spotlight.activate(currentItem.modelData, {});
+                    if (!currentItem.modelData?.keepOpen)
+                        root.screenState.launcher = false;
                 } else {
                     Apps.launch(currentItem.modelData);
                     root.screenState.launcher = false;
@@ -127,6 +141,9 @@ Item {
 
         Component.onCompleted: {
             forceActiveFocus();
+            // Content only exists while the drawer is open, so there is no launcherChanged to catch the opening
+            if (root.screenState.launcher)
+                Spotlight.show();
             applyPrefill();
         }
 
@@ -140,8 +157,13 @@ Item {
 
         Connections {
             function onLauncherChanged(): void {
-                if (!root.screenState.launcher)
+                if (!root.screenState.launcher) {
                     search.text = "";
+                    Spotlight.hide();
+                } else {
+                    Spotlight.show();
+                    Spotlight.setText(search.text);
+                }
             }
 
             function onSessionChanged(): void {

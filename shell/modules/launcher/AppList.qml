@@ -36,6 +36,9 @@ StyledListView {
             return "actions";
         }
 
+        if (Spotlight.ready && text.trim() !== "")
+            return "spotlight";
+
         return "apps";
     }
 
@@ -49,6 +52,8 @@ StyledListView {
             return Schemes.query(text);
         case "variant":
             return M3Variants.query(text);
+        case "spotlight":
+            return Spotlight.items;
         default:
             return Apps.search(text);
         }
@@ -125,6 +130,13 @@ StyledListView {
 
             PropertyChanges {
                 root.delegate: variantItem
+            }
+        },
+        State {
+            name: "spotlight"
+
+            PropertyChanges {
+                root.delegate: spotlightItem
             }
         }
     ]
@@ -284,6 +296,14 @@ StyledListView {
 
         VariantItem {
             list: root
+        }
+    }
+
+    Component {
+        id: spotlightItem
+
+        SpotlightItem {
+            screenState: root.screenState
         }
     }
 
