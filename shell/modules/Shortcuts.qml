@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia
+import Caelestia.Config
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
@@ -106,6 +107,36 @@ Scope {
             const screenState = ShellState.forActive();
             screenState.utilities = !screenState.utilities;
         }
+    }
+
+    // Izuulo/caelestia: Alt+X (hypr-user.lua) opens the launcher already on `>wallpaper ` (our skwd-backed strip);
+    // pressed again it closes. `launcher open ">calc "` prefills any text.
+    IpcHandler {
+        function open(text: string): void {
+            if (root.hasFullscreen)
+                return;
+            const screenState = ShellState.forActive();
+            if (!screenState)
+                return;
+            ShellState.launcherPrefill = text;
+            screenState.launcher = true;
+        }
+
+        function wallpaper(): void {
+            if (root.hasFullscreen)
+                return;
+            const screenState = ShellState.forActive();
+            if (!screenState)
+                return;
+            if (screenState.launcher) {
+                screenState.launcher = false;
+                return;
+            }
+            ShellState.launcherPrefill = `${GlobalConfig.launcher.actionPrefix}wallpaper `;
+            screenState.launcher = true;
+        }
+
+        target: "launcher"
     }
 
     IpcHandler {

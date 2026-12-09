@@ -66,6 +66,9 @@ hl.window_rule({ match = { class = "^([Ss]potify|spotifast)$" }, workspace = "sp
 -- ## Theme
 hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd(home .. "/.local/bin/theme-mode toggle"))   -- monochrome <-> wallpaper-coloured theme (tm)
 
+-- ## Wallpaper
+hl.bind("ALT + X", hl.dsp.exec_cmd("qs -c caelestia ipc call launcher wallpaper"))   -- wallpaper strip (>wallpaper: pictures, videos, Engine scenes, Wallhaven, Workshop); again closes it
+
 -- ## Look
 -- kitty draws its own see-through background, so Hyprland keeps it opaque and its text stays crisp.
 hl.window_rule({ match = { class = "kitty" }, opacity = "1.0 override" })

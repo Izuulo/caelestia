@@ -118,7 +118,25 @@ Item {
             }
         }
 
-        Component.onCompleted: forceActiveFocus()
+        function applyPrefill(): void {
+            if (ShellState.launcherPrefill && root.screenState.launcher) {
+                text = ShellState.launcherPrefill;
+                ShellState.launcherPrefill = "";
+            }
+        }
+
+        Component.onCompleted: {
+            forceActiveFocus();
+            applyPrefill();
+        }
+
+        Connections {
+            function onLauncherPrefillChanged(): void {
+                search.applyPrefill();
+            }
+
+            target: ShellState
+        }
 
         Connections {
             function onLauncherChanged(): void {
