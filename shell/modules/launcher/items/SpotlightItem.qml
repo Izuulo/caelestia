@@ -11,12 +11,13 @@ Item {
     required property var modelData
     required property ScreenState screenState
 
-    // Spotlight icons: a theme name, an absolute path, or "" (then its Nerd Font glyph, else a generic icon).
+    // Spotlight icons: a theme name, an absolute path, or "". iconPath(name, true) gives "" when the theme lacks the icon,
+    // so those rows fall through to their Nerd Font glyph, and without one to a generic Material icon.
     readonly property string iconSource: {
         const i = root.modelData?.icon ?? "";
         if (!i)
             return "";
-        return i.startsWith("/") ? "file://" + i : Quickshell.iconPath(i, "");
+        return i.startsWith("/") ? "file://" + i : Quickshell.iconPath(i, true);
     }
 
     implicitHeight: Tokens.sizes.launcher.itemHeight
@@ -28,7 +29,7 @@ Item {
         radius: Tokens.rounding.large
         onClicked: {
             Spotlight.activate(root.modelData, {});
-            if (!root.modelData?.keepOpen)
+            if (!root.modelData?.keepOpen && !root.modelData?.face)
                 root.screenState.launcher = false;
         }
     }
@@ -53,7 +54,7 @@ Item {
         StyledText {
             id: glyph
 
-            visible: root.iconSource === ""
+            visible: root.iconSource === "" && text !== ""
             text: root.modelData?.glyph || ""
             font.family: "JetBrainsMono Nerd Font"
             font.pointSize: Tokens.font.body.medium.pointSize * 1.6
@@ -64,8 +65,21 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
 
+        MaterialIcon {
+            id: fallback
+
+            visible: root.iconSource === "" && !glyph.visible
+            text: "search"
+            color: Colours.palette.m3primary
+            font.pointSize: Tokens.font.body.medium.pointSize * 1.6
+            width: parent.height * 0.8
+            horizontalAlignment: Text.AlignHCenter
+
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
         Item {
-            readonly property real lead: icon.visible ? icon.width : glyph.width
+            readonly property real lead: icon.visible ? icon.width : (glyph.visible ? glyph.width : fallback.width)
 
             anchors.left: parent.left
             anchors.leftMargin: lead + Tokens.spacing.medium

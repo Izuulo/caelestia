@@ -69,9 +69,24 @@ Item {
 
         placeholderText: Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix)
 
-        onTextChanged: Spotlight.setText(text)
+        // The ">" commands belong to Caelestia's own lists: Spotlight's plugins don't search them
+        onTextChanged: Spotlight.setText(text.startsWith(GlobalConfig.launcher.actionPrefix) ? "" : text)
 
         onAccepted: {
+            if (!list.showWallpapers && !text.startsWith(GlobalConfig.launcher.actionPrefix) && list.currentList?.state === "spotlight") {
+                // The engine publishes results up to 150 ms after typing: settle it first, then pick from its list,
+                // not from the drawer's delegates (they only update on the next frame, so currentItem can still be the old row).
+                const before = Spotlight.items;
+                Spotlight.flush();
+                const index = Spotlight.items === before ? list.currentList.currentIndex : 0;
+                const item = Spotlight.items[index];
+                if (item) {
+                    Spotlight.activate(item, {});
+                    if (!item.keepOpen && !item.face)
+                        root.screenState.launcher = false;
+                }
+                return;
+            }
             const currentItem = list.currentList?.currentItem;
             if (currentItem) {
                 if (list.showWallpapers) {
@@ -87,10 +102,6 @@ Item {
                         currentItem.onClicked();
                     else
                         currentItem.modelData.onClicked(list.currentList);
-                } else if (list.currentList?.state === "spotlight") {
-                    Spotlight.activate(currentItem.modelData, {});
-                    if (!currentItem.modelData?.keepOpen)
-                        root.screenState.launcher = false;
                 } else {
                     Apps.launch(currentItem.modelData);
                     root.screenState.launcher = false;
@@ -162,7 +173,7 @@ Item {
                     Spotlight.hide();
                 } else {
                     Spotlight.show();
-                    Spotlight.setText(search.text);
+                    Spotlight.setText(search.text.startsWith(GlobalConfig.launcher.actionPrefix) ? "" : search.text);
                 }
             }
 

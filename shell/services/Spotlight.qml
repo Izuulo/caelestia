@@ -45,6 +45,10 @@ Singleton {
         if (engine)
             engine.text = t;
     }
+    function flush(): void {
+        if (engine)
+            engine.flush();
+    }
     function activate(item: var, mods: var): void {
         if (engine)
             engine.activate(item, mods || {});
