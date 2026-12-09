@@ -9,6 +9,7 @@ Scope {
 
         IdleInhibitor;
         GameMode;
+        Spotlight;
         Notifs;
         Players;
         Brightness;

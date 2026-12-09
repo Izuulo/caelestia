@@ -28,6 +28,7 @@ end
 -- YOMICHI_HYPR to find its spotlight-binds.lua and the shared binds for its guide (~/.config/hypr is Caelestia's here).
 local yhypr = home .. "/.config/caelestia/yomichi-hypr"
 hl.env("YOMICHI_HYPR", yhypr)
+hl.env("YOMICHI_SPOTLIGHT", home .. "/.config/quickshell/spotlight")   -- Spotlight's folder: its engine and plugins are hosted by Caelestia's launcher
 
 hl.on("hyprland.start", function()
     hl.exec_cmd(dots .. " splash in")             -- "Welcome to Caelestia" until its bar is up (only right after a switch)
