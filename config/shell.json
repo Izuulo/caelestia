@@ -8,5 +8,19 @@
     },
     "services": {
         "smartScheme": false
+    },
+    "launcher": {
+        "favouriteApps": [
+            "^kitty$",
+            "^brave-browser$",
+            "^dev.zed.Zed$",
+            "^dev.noctalia.luciole$",
+            "^spotify-launcher$",
+            "^discord$",
+            "^steam$",
+            "^obsidian$",
+            "^tankobon$",
+            "^lumen$"
+        ]
     }
 }
