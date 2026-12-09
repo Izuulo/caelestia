@@ -2,9 +2,10 @@ pragma Singleton
 
 // Izuulo/caelestia: yomichi's wallpaper data for the >wallpaper strip (rice piece 3, step 1).
 // Reads skwd-daemon (`skwd wall list`: type, tags, colour bucket, favourite, thumbnails) and filters by
-// tab (all / static / video / we / wallhaven / workshop / fav), colour bucket (0-11 hues, 12 = grey) and search words (names + tags).
+// tab (all / static / animated) and search words (names, tags, colour names, fav); see utils/scripts/wallsearch.js.
 // Without skwd-daemon `available` stays false and the strip shows Caelestia's own list, unfiltered.
 
+import "../utils/scripts/wallsearch.js" as WallSearch
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -18,7 +19,7 @@ Singleton {
     property var extras: [] // videos and Wallpaper Engine scenes (not in Caelestia's file list)
 
     property string tab: "all"
-    property int colour: -1
+    property int colour: -1 // Wallhaven's colour filter in the download window (bucket 0-11, 12 = grey)
     property string remote: "" // the download window is open on this source: "wallhaven" | "workshop" (DownloadBrowser sets it)
 
     // Strip entries: plain objects with path (what CachingImage shows), relativePath (label), file (picture to
@@ -81,13 +82,13 @@ Singleton {
     Binding {
         target: Workshop
         property: "wanted"
-        value: root.tab === "workshop" || root.remote === "workshop"
+        value: root.remote === "workshop"
     }
 
     Binding {
         target: Wallhaven
         property: "wanted"
-        value: root.tab === "wallhaven" || root.remote === "wallhaven"
+        value: root.remote === "wallhaven"
     }
 
     Binding {
@@ -97,20 +98,8 @@ Singleton {
     }
 
     function query(search: string): var {
-        if (tab === "wallhaven")
-            return wallhavenEntries;
-        if (tab === "workshop")
-            return workshopEntries;
-        const words = search.toLowerCase().split(/\s+/).filter(w => w);
-        return entries.filter(e => {
-            if (tab === "fav" ? !e.favourite : tab !== "all" && e.type !== tab)
-                return false;
-            if (colour >= 0 && e.bucket !== colour)
-                return false;
-            const kind = e.type === "we" ? "engine scene wallpaper engine" : e.type === "video" ? "video" : "";
-            const hay = (e.relativePath + " " + e.key + " " + kind + " " + e.tags.join(" ")).toLowerCase();
-            return words.every(w => hay.includes(w));
-        });
+        const parsed = WallSearch.parse(search);
+        return entries.filter(e => WallSearch.matches(e, parsed, tab));
     }
 
     // Pictures and videos go to Caelestia through yomichi's wallfx: its outline transition plays on its own layer

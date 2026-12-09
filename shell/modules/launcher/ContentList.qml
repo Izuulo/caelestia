@@ -164,6 +164,7 @@ Item {
 
         sourceComponent: WallpaperFilters {
             count: root.currentList?.count ?? 0
+            onDownloadRequested: root.search.text = `${GlobalConfig.launcher.actionPrefix}download `
         }
     }
 

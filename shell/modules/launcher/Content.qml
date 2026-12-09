@@ -180,14 +180,6 @@ Item {
             }
             if (list.showFace)
                 return;
-            // Izuulo/caelestia: shift ↵ in the Wallhaven / Workshop tab downloads without applying; the launcher stays open
-            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ShiftModifier) && list.showWallpapers && ["wallhaven", "workshop"].includes(WallMeta.tab)) {
-                const item = list.currentList?.currentItem;
-                if (item)
-                    WallMeta.download(item.modelData);
-                event.accepted = true;
-                return;
-            }
             // Spotlight's row actions (SearchBar.qml altRun, plugins/clipboard/Bar.qml): ctrl ↵ resumes Tankobon / adds a Pokémon,
             // shift Delete removes the clipboard entry. The provider re-lists itself afterwards, so the drawer stays open.
             if (!list.showWallpapers && !text.startsWith(GlobalConfig.launcher.actionPrefix) && list.currentList?.state === "spotlight") {

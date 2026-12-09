@@ -50,9 +50,7 @@ PathView {
         readonly property string search: root.search.text.split(" ").slice(1).join(" ")
 
         values: WallMeta.available ? WallMeta.query(search) : Wallpapers.query(search)
-        // Izuulo/caelestia: more Wallhaven results (page 2+) keep the place in the strip
-        onValuesChanged: if (WallMeta.tab === "wallhaven" ? Wallhaven.page <= 1 : WallMeta.tab !== "workshop" || Workshop.page <= 1)
-            root.currentIndex = search ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent)
+        onValuesChanged: root.currentIndex = search ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent)
     }
 
     Component.onCompleted: {
@@ -64,28 +62,6 @@ PathView {
     onCurrentItemChanged: {
         if (currentItem && !(currentItem as WallpaperItem).remote)
             Wallpapers.preview((currentItem as WallpaperItem).modelData.path);
-    }
-
-    // Izuulo/caelestia: the Wallhaven / Workshop tab searches with the launcher's text and loads more near the end
-    onCurrentIndexChanged: if (currentIndex >= count - 3) {
-        if (WallMeta.tab === "wallhaven")
-            Wallhaven.loadMore();
-        else if (WallMeta.tab === "workshop")
-            Workshop.loadMore();
-    }
-
-    Binding {
-        target: Wallhaven
-        property: "query"
-        value: scriptModel.search
-        when: WallMeta.tab === "wallhaven"
-    }
-
-    Binding {
-        target: Workshop
-        property: "query"
-        value: scriptModel.search
-        when: WallMeta.tab === "workshop"
     }
 
     implicitWidth: Math.min(numItems, count) * itemWidth
