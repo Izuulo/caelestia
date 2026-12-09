@@ -10,7 +10,7 @@ import qs.utils
 StyledRect {
     id: root
 
-    color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
+    color: "transparent"
     radius: Tokens.rounding.medium
     implicitHeight: header.anchors.margins + header.implicitHeight + Tokens.spacing.medium + layout.implicitHeight + layout.anchors.bottomMargin
 

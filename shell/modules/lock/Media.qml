@@ -16,34 +16,7 @@ StyledClippingRect {
 
     implicitHeight: layout.implicitHeight + layout.anchors.margins * 2
     radius: Tokens.rounding.medium
-    color: Colours.tPalette.m3surfaceContainer
-
-    FadeImage {
-        anchors.fill: parent
-        source: Players.getArtUrl(Players.active)
-
-        asynchronous: true
-        fillMode: Image.PreserveAspectCrop
-        sourceSize: {
-            const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
-            return Qt.size(width * dpr, height * dpr);
-        }
-
-        layer.enabled: true
-        opacity: status === Image.Ready ? 1 : 0
-
-        StyledRect {
-            anchors.fill: parent
-            color: Colours.palette.m3surface
-            opacity: 0.7
-        }
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.StandardExtraLarge
-            }
-        }
-    }
+    color: "transparent"
 
     ColumnLayout {
         id: layout

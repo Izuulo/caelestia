@@ -17,7 +17,7 @@ StyledRect {
         return base + brief.anchors.topMargin;
     }
     radius: Tokens.rounding.medium
-    color: Colours.tPalette.m3surfaceContainer
+    color: "transparent"
 
     Timer {
         running: true

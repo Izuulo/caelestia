@@ -21,7 +21,7 @@ StyledRect {
 
     implicitHeight: layout.implicitHeight + layout.anchors.margins * 2
     radius: Tokens.rounding.medium
-    color: Colours.tPalette.m3surfaceContainer
+    color: "transparent"
 
     ServiceRef {
         service: Cpu
@@ -71,8 +71,8 @@ StyledRect {
         }
     }
 
-    // Our look: a flat tile with the same radius as every card; the level is a plain flat fill from the bottom (no shapes, no wave).
-    component Resource: StyledClippingRect {
+    // Our look: no card behind each gauge; the level is a thin straight line under the number.
+    component Resource: Item {
         id: res
 
         required property string icon
@@ -85,17 +85,6 @@ StyledRect {
 
         Layout.fillWidth: true
         implicitHeight: width
-        radius: Tokens.rounding.medium
-        color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
-
-        StyledRect {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-
-            implicitHeight: res.height * Math.max(0, res.fillValue)
-            color: res.fillColour
-        }
 
         ColumnLayout {
             anchors.centerIn: parent
@@ -113,6 +102,27 @@ StyledRect {
                 text: res.value
                 color: res.colour
                 font: Tokens.font.headline.builders.large.scale(root.fontScale).width(50).build()
+            }
+
+            StyledRect {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: Tokens.spacing.small
+                Layout.preferredWidth: res.width * 0.6
+                Layout.preferredHeight: 4
+                visible: res.fillValue >= 0
+
+                radius: Tokens.rounding.full
+                color: Colours.palette.m3surfaceContainerHighest
+
+                StyledRect {
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+
+                    implicitWidth: parent.width * Math.max(0, Math.min(1, res.fillValue))
+                    radius: Tokens.rounding.full
+                    color: res.colour
+                }
             }
 
             StyledText {
