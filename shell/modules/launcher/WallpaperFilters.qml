@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 
-// Izuulo/caelestia: the filter row above the >wallpaper strip: All / Still / Animated, the count with key hints, and the
-// download button that opens the download window (`>download `). Search does the rest: tags, names, colour names, fav.
+// Izuulo/caelestia: the filter row above the >wallpaper strip: All / Still / Animated and the download button that
+// opens the download window (`>download `). No hint text. Search does the rest: tags, names, colour names, fav.
 
 import "items"
 import QtQuick
@@ -12,8 +12,6 @@ import qs.services
 
 Item {
     id: root
-
-    required property int count
 
     readonly property var tabs: [
         {
@@ -32,7 +30,7 @@ Item {
 
     signal downloadRequested
 
-    implicitWidth: row.implicitWidth + Tokens.spacing.large + hint.implicitWidth + Tokens.spacing.large + download.implicitWidth
+    implicitWidth: row.implicitWidth + Tokens.spacing.large + download.implicitWidth
     implicitHeight: row.implicitHeight
 
     Row {
@@ -65,18 +63,4 @@ Item {
         onClicked: root.downloadRequested()
     }
 
-    StyledText {
-        id: hint
-
-        anchors.right: download.left
-        anchors.rightMargin: Tokens.spacing.large
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.left: row.right
-        anchors.leftMargin: Tokens.spacing.large
-        horizontalAlignment: Text.AlignRight
-        elide: Text.ElideLeft
-        text: Tr.tr("%1 of %2  ·  ←→ browse  ·  ↵ apply  ·  try: red, fav, video, a tag").arg(root.count).arg(WallMeta.entries.length)
-        font: Tokens.font.label.small
-        color: Colours.palette.m3outline
-    }
 }
