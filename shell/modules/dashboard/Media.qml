@@ -5,6 +5,7 @@ import M3Shapes
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
+import qs.components.widgets
 import qs.services
 
 Item {
@@ -20,9 +21,11 @@ Item {
         anchors.margins: Tokens.padding.large
         spacing: Tokens.spacing.extraLarge
 
-        CoverVisualiser {
+        // Our look: a big, slightly rounded cover that fills the tab's height (no visualiser ring).
+        CoverArt {
             Layout.fillHeight: true
-            implicitWidth: Tokens.sizes.dashboard.mediaSectionWidth
+            Layout.preferredWidth: height
+            cornerRadius: Tokens.rounding.small
         }
 
         Item {

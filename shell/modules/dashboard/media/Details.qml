@@ -114,31 +114,19 @@ ColumnLayout {
         }
     }
 
-    ButtonRow {
+    // Our look: borderless transport icons, with small shuffle/repeat below that turn bold and white when on.
+    RowLayout {
         Layout.topMargin: Tokens.spacing.largeIncreased
-        Layout.fillWidth: true
-        spacing: Tokens.spacing.extraSmall
-
-        IconButton {
-            type: IconButton.Tonal
-            icon: "shuffle"
-            isRound: true
-            shapeMorph: true
-            checked: Players.active?.shuffle ?? false
-            font: Tokens.font.icon.builders.medium.weight(Font.Medium).build()
-            disabled: !Players.active?.shuffleSupported
-            onClicked: Players.active.shuffle = !Players.active?.shuffle
-            implicitWidth: Math.round(implicitHeight * 0.9)
-        }
+        Layout.alignment: Qt.AlignHCenter
+        spacing: Tokens.spacing.large
 
         IconButton {
             id: previousBtn
 
-            type: IconButton.Tonal
+            type: IconButton.Text
             icon: "skip_previous"
-            isRound: true
-            shapeMorph: true
             font: Tokens.font.icon.large
+            inactiveOnColour: Colours.palette.m3onSurface
             disabled: !Players.active?.canGoPrevious
             onClicked: Players.active?.previous()
         }
@@ -146,12 +134,10 @@ ColumnLayout {
         IconButton {
             id: playPauseBtn
 
+            type: IconButton.Text
             icon: Players.active?.isPlaying ? "pause" : "play_arrow"
-            isRound: true
-            shapeMorph: true
-            fillWidth: true
-            checked: Players.active?.isPlaying ?? false
-            font: Tokens.font.icon.large
+            font: Tokens.font.icon.extraLarge
+            inactiveOnColour: Colours.palette.m3onSurface
             disabled: !Players.active?.canTogglePlaying
             onClicked: Players.active?.togglePlaying()
         }
@@ -159,22 +145,37 @@ ColumnLayout {
         IconButton {
             id: nextBtn
 
-            type: IconButton.Tonal
+            type: IconButton.Text
             icon: "skip_next"
-            isRound: true
-            shapeMorph: true
             font: Tokens.font.icon.large
+            inactiveOnColour: Colours.palette.m3onSurface
             disabled: !Players.active?.canGoNext
             onClicked: Players.active?.next()
         }
+    }
+
+    RowLayout {
+        Layout.alignment: Qt.AlignHCenter
+        spacing: Tokens.spacing.extraLarge
 
         IconButton {
-            type: IconButton.Tonal
+            type: IconButton.Text
+            icon: "shuffle"
+            checked: Players.active?.shuffle ?? false
+            font: checked ? Tokens.font.icon.builders.small.weight(Font.Bold).build() : Tokens.font.icon.small
+            inactiveOnColour: Qt.alpha(Colours.palette.m3onSurface, 0.45)
+            activeOnColour: Colours.palette.m3onSurface
+            disabled: !Players.active?.shuffleSupported
+            onClicked: Players.active.shuffle = !Players.active?.shuffle
+        }
+
+        IconButton {
+            type: IconButton.Text
             icon: Players.active?.loopState === MprisLoopState.Track ? "repeat_one" : "repeat"
-            isRound: true
-            shapeMorph: true
             checked: Players.active?.loopState === MprisLoopState.Track || Players.active?.loopState === MprisLoopState.Playlist
-            font: Tokens.font.icon.builders.medium.weight(Font.Medium).build()
+            font: checked ? Tokens.font.icon.builders.small.weight(Font.Bold).build() : Tokens.font.icon.small
+            inactiveOnColour: Qt.alpha(Colours.palette.m3onSurface, 0.45)
+            activeOnColour: Colours.palette.m3onSurface
             disabled: !Players.active?.loopSupported
             onClicked: {
                 const state = Players.active.loopState;
@@ -185,7 +186,6 @@ ColumnLayout {
                 else
                     Players.active.loopState = MprisLoopState.None;
             }
-            implicitWidth: Math.round(implicitHeight * 0.9)
         }
     }
 }
