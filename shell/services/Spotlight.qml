@@ -14,6 +14,7 @@ Singleton {
     property var engine: null
     readonly property bool ready: engine !== null && engine.manifests.length > 0
     readonly property var items: ready ? engine.view.items : []
+    readonly property int selected: engine ? engine.selected : 0
 
     signal closeRequested
 
@@ -48,6 +49,10 @@ Singleton {
     function flush(): void {
         if (engine)
             engine.flush();
+    }
+    function select(i: int): void {
+        if (engine)
+            engine.select(i);
     }
     function activate(item: var, mods: var): void {
         if (engine)

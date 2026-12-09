@@ -74,11 +74,10 @@ Item {
 
         // The engine publishes results up to 150 ms after typing: settle it first, then pick from its list,
         // not from the drawer's delegates (they only update on the next frame, so currentItem can still be the old row).
+        // The engine's own selection is the row: it resets to 0 for a new query and follows the item through republishes.
         function spotlightRow(): var {
-            const before = Spotlight.items;
             Spotlight.flush();
-            const index = Spotlight.items === before ? list.currentList.currentIndex : 0;
-            return Spotlight.items[index];
+            return Spotlight.items[Spotlight.selected];
         }
 
         onAccepted: {
@@ -145,10 +144,11 @@ Item {
                 }
                 if (event.key === Qt.Key_Delete && (event.modifiers & Qt.ShiftModifier)) {
                     const item = spotlightRow();
-                    if (item?.plugin === "clipboard")
-                        Spotlight.engine?.api.provider("clipboard")?.remove(item);
-                    event.accepted = true;
-                    return;
+                    const p = item?.plugin === "clipboard" ? Spotlight.engine?.api.provider("clipboard") : null;
+                    if (p?.remove(item)) {
+                        event.accepted = true;
+                        return;
+                    }
                 }
             }
             if (!GlobalConfig.launcher.vimKeybinds)

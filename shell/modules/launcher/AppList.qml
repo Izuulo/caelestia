@@ -59,9 +59,32 @@ StyledListView {
         }
     }
 
+    // Spotlight rows: the engine owns the selection (it keeps the item's id across republishes, so a row that arms itself
+    // or is removed doesn't send the selection back to row 0). Every other list starts at row 0 whenever its values change.
+    function followEngine(): void {
+        if (displayState === "spotlight") {
+            if (currentIndex !== Spotlight.selected)
+                currentIndex = Spotlight.selected;
+        } else {
+            currentIndex = 0;
+        }
+    }
+
+    // Deferred: while the model updates, the ListView shifts currentIndex by itself (rows inserted or removed above it);
+    // by the time this runs followEngine() has put it back on the engine's choice, so only a real move (arrow keys) differs.
+    function reportMove(): void {
+        if (displayState === "spotlight" && currentIndex >= 0 && currentIndex !== Spotlight.selected)
+            Spotlight.select(currentIndex);
+    }
+
     model: ScriptModel {
         values: root.resultsForText(root.displayText)
-        onValuesChanged: root.currentIndex = 0
+        onValuesChanged: root.followEngine()
+    }
+
+    onCurrentIndexChanged: {
+        if (displayState === "spotlight")
+            Qt.callLater(reportMove);
     }
 
     spacing: Tokens.spacing.small
@@ -305,6 +328,16 @@ StyledListView {
         SpotlightItem {
             screenState: root.screenState
         }
+    }
+
+    // The engine settles `selected` after it publishes the rows (values can change first)
+    Connections {
+        function onSelectedChanged() {
+            if (root.displayState === "spotlight")
+                root.followEngine();
+        }
+
+        target: Spotlight
     }
 
     Connections {
