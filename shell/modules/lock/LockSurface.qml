@@ -46,11 +46,6 @@ WlSessionLockSurface {
                 to: lockContent.radius
             }
             Anim {
-                target: lockContent
-                property: "bgFade"
-                to: 1
-            }
-            Anim {
                 target: content
                 property: "scale"
                 to: 0
@@ -150,11 +145,6 @@ WlSessionLockSurface {
                 }
                 Anim {
                     target: lockContent
-                    property: "bgFade"
-                    to: 0
-                }
-                Anim {
-                    target: lockContent
                     property: "implicitWidth"
                     to: (root.screen?.height ?? 0) * lockContent.Tokens.sizes.lock.heightMult * lockContent.Tokens.sizes.lock.ratio
                 }
@@ -217,8 +207,6 @@ WlSessionLockSurface {
 
         readonly property int size: lockIcon.implicitHeight + Tokens.padding.large * 4
         readonly property int radius: size / 4 * Tokens.rounding.scale
-        // Our look: the panel behind the lock screen cards fades away once they are shown (1 = panel visible).
-        property real bgFade: 1
 
         anchors.centerIn: parent
         implicitWidth: size
@@ -234,7 +222,7 @@ WlSessionLockSurface {
             anchors.fill: parent
             color: Colours.palette.m3surface
             radius: parent.radius
-            opacity: (Colours.transparency.enabled ? Colours.transparency.base : 1) * lockContent.bgFade
+            opacity: Colours.transparency.enabled ? Colours.transparency.base : 1
 
             layer.enabled: true
             layer.effect: MultiEffect {
