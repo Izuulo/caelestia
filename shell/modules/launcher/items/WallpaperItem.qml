@@ -10,7 +10,7 @@ import qs.services
 Item {
     id: root
 
-    required property FileSystemEntry modelData
+    required property var modelData // FileSystemEntry, or a WallMeta entry (same path / relativePath)
     required property ScreenState screenState
 
     scale: 0.5
@@ -28,7 +28,10 @@ Item {
     StateLayer {
         radius: Tokens.rounding.large
         onClicked: {
-            Wallpapers.setWallpaper(root.modelData.path);
+            if (root.modelData.type)
+                WallMeta.apply(root.modelData);
+            else
+                Wallpapers.setWallpaper(root.modelData.path);
             root.screenState.launcher = false;
         }
     }
@@ -71,6 +74,36 @@ Item {
             sourceSize: {
                 const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
                 return Qt.size(image.implicitWidth * dpr, image.implicitHeight * dpr);
+            }
+        }
+
+        StyledRect {
+            visible: (root.modelData.type ?? "static") !== "static" || (root.modelData.favourite ?? false)
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: Tokens.padding.small
+            implicitWidth: badgeRow.implicitWidth + Tokens.padding.small * 2
+            implicitHeight: badgeRow.implicitHeight + Tokens.padding.small
+            radius: Tokens.rounding.full
+            color: Colours.tPalette.m3surfaceContainer
+
+            Row {
+                id: badgeRow
+
+                anchors.centerIn: parent
+                spacing: Tokens.spacing.extraSmall
+
+                MaterialIcon {
+                    visible: root.modelData.favourite ?? false
+                    text: "favorite"
+                    fill: 1
+                    color: Colours.palette.m3primary
+                }
+                MaterialIcon {
+                    visible: (root.modelData.type ?? "static") !== "static"
+                    text: root.modelData.type === "we" ? "animation" : "play_circle"
+                    color: Colours.palette.m3primary
+                }
             }
         }
     }

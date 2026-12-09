@@ -48,9 +48,10 @@ Item {
             name: "wallpapers"
 
             PropertyChanges {
-                root.implicitWidth: Math.max(root.Tokens.sizes.launcher.itemWidth * 1.2, wallpaperList.implicitWidth)
-                root.implicitHeight: root.Tokens.sizes.launcher.wallpaperHeight
+                root.implicitWidth: Math.max(root.Tokens.sizes.launcher.itemWidth * 1.2, wallpaperList.implicitWidth, (filters.item?.implicitWidth ?? 0) + root.Tokens.padding.large * 2)
+                root.implicitHeight: root.Tokens.sizes.launcher.wallpaperHeight + (filters.active ? filters.implicitHeight + root.Tokens.padding.medium : 0)
                 wallpaperList.active: true
+                filters.active: WallMeta.available
             }
         }
     ]
@@ -91,12 +92,29 @@ Item {
     }
 
     Loader {
+        id: filters
+
+        active: false
+
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.topMargin: Tokens.padding.medium
+        anchors.leftMargin: Tokens.padding.large
+        anchors.rightMargin: Tokens.padding.large
+
+        sourceComponent: WallpaperFilters {
+            count: root.currentList?.count ?? 0
+        }
+    }
+
+    Loader {
         id: wallpaperList
 
         asynchronous: true
         active: false
 
-        anchors.top: parent.top
+        anchors.top: filters.active ? filters.bottom : parent.top
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
 
