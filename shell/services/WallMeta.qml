@@ -86,17 +86,19 @@ Singleton {
         });
     }
 
-    // Pictures go to Caelestia through yomichi's wallfx: its outline transition plays on its own layer while
-    // Caelestia switches underneath (`wallfx apply`, WALLFX_TARGET=caelestia). Without wallfx it's a plain set.
-    // Videos and Engine scenes come in step 4.
+    // Pictures and videos go to Caelestia through yomichi's wallfx: its outline transition plays on its own layer
+    // while Caelestia switches underneath (`wallfx apply`, WALLFX_TARGET=caelestia). A video plays on its first
+    // frame, which becomes Caelestia's picture (colours), then skwd-daemon plays the video under the shell
+    // (Wallpapers.video). Without wallfx: a plain set, or for a video skwd's apply with the colours left as they are.
     function apply(entry: var): void {
         if (entry.type === "wallhaven") {
             Wallhaven.download(entry.key, entry.full, true); // applied when it's here (onDownloaded)
             return;
         }
-        if (entry.type !== "static")
+        if (entry.type !== "static" && entry.type !== "video" || !entry.file)
             return;
         fxProc.file = entry.file;
+        fxProc.video = entry.type === "video";
         fxProc.running = false;
         fxProc.running = true;
     }
@@ -213,6 +215,7 @@ Singleton {
         id: fxProc
 
         property string file
+        property bool video
 
         command: ["sh", "-c", `for f in "$WALLFX" "$(realpath "$1" 2>/dev/null)/../../../shell/wallpicker/wallfx/wallfx" \
 "$HOME/yomichi/shell/wallpicker/wallfx/wallfx" "$(command -v wallfx)"; do
@@ -220,8 +223,19 @@ Singleton {
 done
 exit 127`, "sh", Quickshell.shellDir, file]
         onExited: code => {
-            if (code !== 0)
+            if (code === 0)
+                return;
+            if (!video) {
                 Wallpapers.setWallpaper(file);
+                return;
+            }
+            if (code !== 127) // wallfx ran and did its own plain change
+                return;
+            Quickshell.execDetached(["skwd", "wall", "apply", JSON.stringify({
+                    type: "video",
+                    path: file
+                })]);
+            Wallpapers.videoOn("");
         }
     }
 }

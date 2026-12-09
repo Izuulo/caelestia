@@ -24,6 +24,10 @@ Searcher {
     property string actualCurrent
     property bool previewColourLock
     property bool pendingPreviewClear
+    // Izuulo/caelestia: a video or Wallpaper Engine scene plays under the shell (skwd-daemon's player, Background
+    // layer). The picture stays current (its first frame, for colours) but isn't drawn. Kept across restarts.
+    property bool video: false
+    readonly property string videoFlagPath: `${Paths.state}/wallpaper/video`
 
     function getCategoryFor(w: FileSystemEntry): string {
         let category = w.parentDir.slice(Paths.wallsdir.length + 1);
@@ -37,8 +41,35 @@ Searcher {
     }
 
     function setWallpaper(path: string): void {
+        stopVideo();
         actualCurrent = path;
         Quickshell.execDetached(["caelestia", "wallpaper", "-f", path, ...smartArg]);
+    }
+
+    // The video's first frame becomes the picture (colours follow); the player itself is started by the caller.
+    function videoOn(frame: string): void {
+        if (frame) {
+            actualCurrent = frame;
+            Quickshell.execDetached(["caelestia", "wallpaper", "-f", frame, ...smartArg]);
+        }
+        video = true;
+        videoFlag.setText("1\n");
+    }
+
+    function videoOff(): void {
+        video = false;
+        videoFlag.setText("");
+    }
+
+    // A picture again: the picture comes back and the players go (skwd-daemon doesn't track Workshop video players).
+    // Only this session's players (same XDG_RUNTIME_DIR): a nested test shell must not stop the real desktop's.
+    function stopVideo(): void {
+        if (!video)
+            return;
+        videoOff();
+        Quickshell.execDetached(["sh", "-c", `for p in $(pgrep -x skwd-paper) $(pgrep -f '^[^ ]*linux-wallpaperengine'); do
+  tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep -qxF "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" && kill $p
+done; true`]);
     }
 
     function preview(path: string): void {
@@ -82,6 +113,20 @@ Searcher {
             return root.list.map(w => w.path).join("\n");
         }
 
+        // Izuulo/caelestia: a video / scene is playing underneath (FRAME: its first frame, for colours; "" keeps
+        // the picture); videoOff shows the picture again without stopping anything.
+        function videoOn(frame: string): void {
+            root.videoOn(frame);
+        }
+
+        function videoOff(): void {
+            root.videoOff();
+        }
+
+        function isVideo(): bool {
+            return root.video;
+        }
+
         target: "wallpaper"
     }
 
@@ -104,6 +149,14 @@ Searcher {
             root.previewColourLock = false;
             Quickshell.execDetached(["caelestia", "wallpaper", "-f", root.fallback, ...root.smartArg]);
         }
+    }
+
+    FileView {
+        id: videoFlag
+
+        path: root.videoFlagPath
+        printErrors: false
+        onLoaded: root.video = text().trim() === "1"
     }
 
     FileSystemModel {

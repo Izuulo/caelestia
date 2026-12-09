@@ -19,8 +19,11 @@ Variants {
         screen: modelData
         name: "background"
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: contentItem.Config.background.wallpaperEnabled ? WlrLayer.Background : WlrLayer.Bottom
-        color: contentItem.Config.background.wallpaperEnabled ? "black" : "transparent"
+        // Izuulo/caelestia: while a video plays (Wallpapers.video) the window steps aside like with no wallpaper
+        readonly property bool drawsWallpaper: contentItem.Config.background.wallpaperEnabled && !Wallpapers.video
+
+        WlrLayershell.layer: drawsWallpaper ? WlrLayer.Background : WlrLayer.Bottom
+        color: drawsWallpaper ? "black" : "transparent"
         surfaceFormat.opaque: false
 
         anchors.top: true
@@ -45,7 +48,7 @@ Variants {
                 asynchronous: true
 
                 anchors.fill: parent
-                active: Config.background.wallpaperEnabled
+                active: win.drawsWallpaper
 
                 sourceComponent: Wallpaper {}
             }
