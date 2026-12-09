@@ -16,7 +16,10 @@ Searcher {
     readonly property string fallback: Quickshell.shellPath("assets/wallpaper.webp")
 
     property bool showPreview: false
-    readonly property string current: showPreview ? previewPath : actualCurrent
+    // Izuulo/caelestia: false while WallMeta's route applies pictures (wallfx's outline starts from the old one),
+    // so browsing previews only the colours.
+    property bool previewPicture: true
+    readonly property string current: showPreview && previewPicture ? previewPath : actualCurrent
     property string previewPath
     property string actualCurrent
     property bool previewColourLock

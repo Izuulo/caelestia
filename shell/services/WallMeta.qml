@@ -101,6 +101,7 @@ Singleton {
                     data = JSON.parse(text);
                 } catch (e) {
                     root.available = false;
+                    Wallpapers.previewPicture = true;
                     return;
                 }
                 const meta = {};
@@ -140,11 +141,14 @@ Singleton {
                 root.meta = meta;
                 root.extras = extras;
                 root.available = true;
+                Wallpapers.previewPicture = false; // the outline plays from the picture on screen
             }
         }
         onExited: code => {
-            if (code !== 0)
+            if (code !== 0) {
                 root.available = false;
+                Wallpapers.previewPicture = true;
+            }
         }
     }
 
