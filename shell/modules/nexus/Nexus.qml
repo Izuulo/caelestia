@@ -21,7 +21,9 @@ Item {
     signal close
 
     implicitWidth: Math.round(implicitHeight * Tokens.sizes.nexus.ratio)
-    implicitHeight: Math.round(nState.screen.height * Tokens.sizes.nexus.heightMult)
+    // Never wider than heightMult of the screen's width, so a portrait monitor gets a smaller
+    // window instead of one wider than the screen.
+    implicitHeight: Math.round(Math.min(nState.screen.height, nState.screen.width / Tokens.sizes.nexus.ratio) * Tokens.sizes.nexus.heightMult)
 
     Behavior on blobColour {
         CAnim {}
