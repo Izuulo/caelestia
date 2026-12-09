@@ -72,14 +72,18 @@ Item {
         // The ">" commands belong to Caelestia's own lists: Spotlight's plugins don't search them
         onTextChanged: Spotlight.setText(text.startsWith(GlobalConfig.launcher.actionPrefix) ? "" : text)
 
+        // The engine publishes results up to 150 ms after typing: settle it first, then pick from its list,
+        // not from the drawer's delegates (they only update on the next frame, so currentItem can still be the old row).
+        function spotlightRow(): var {
+            const before = Spotlight.items;
+            Spotlight.flush();
+            const index = Spotlight.items === before ? list.currentList.currentIndex : 0;
+            return Spotlight.items[index];
+        }
+
         onAccepted: {
             if (!list.showWallpapers && !text.startsWith(GlobalConfig.launcher.actionPrefix) && list.currentList?.state === "spotlight") {
-                // The engine publishes results up to 150 ms after typing: settle it first, then pick from its list,
-                // not from the drawer's delegates (they only update on the next frame, so currentItem can still be the old row).
-                const before = Spotlight.items;
-                Spotlight.flush();
-                const index = Spotlight.items === before ? list.currentList.currentIndex : 0;
-                const item = Spotlight.items[index];
+                const item = spotlightRow();
                 if (item) {
                     Spotlight.activate(item, {});
                     if (!item.keepOpen && !item.face)
@@ -122,6 +126,30 @@ Item {
                     WallMeta.download(item.modelData);
                 event.accepted = true;
                 return;
+            }
+            // Spotlight's row actions (SearchBar.qml altRun, plugins/clipboard/Bar.qml): ctrl ↵ resumes Tankobon / adds a Pokémon,
+            // shift Delete removes the clipboard entry. The provider re-lists itself afterwards, so the drawer stays open.
+            if (!list.showWallpapers && !text.startsWith(GlobalConfig.launcher.actionPrefix) && list.currentList?.state === "spotlight") {
+                const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+                if (enter && (event.modifiers & Qt.ControlModifier)) {
+                    const item = spotlightRow();
+                    if (item) {
+                        Spotlight.activate(item, {
+                            ctrl: true
+                        });
+                        if (!item.keepOpen && !item.face)
+                            root.screenState.launcher = false;
+                    }
+                    event.accepted = true;
+                    return;
+                }
+                if (event.key === Qt.Key_Delete && (event.modifiers & Qt.ShiftModifier)) {
+                    const item = spotlightRow();
+                    if (item?.plugin === "clipboard")
+                        Spotlight.engine?.api.provider("clipboard")?.remove(item);
+                    event.accepted = true;
+                    return;
+                }
             }
             if (!GlobalConfig.launcher.vimKeybinds)
                 return;
