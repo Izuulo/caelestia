@@ -15,7 +15,7 @@ StyledClippingRect {
     required property var lock
 
     implicitHeight: layout.implicitHeight + layout.anchors.margins * 2
-    radius: Tokens.rounding.extraLarge
+    radius: Tokens.rounding.medium
     color: Colours.tPalette.m3surfaceContainer
 
     FadeImage {
@@ -58,7 +58,7 @@ StyledClippingRect {
             Layout.fillWidth: true
             animate: true
             text: (Players.active?.trackTitle ?? Tr.tr("Nothing playing")) || Tr.tr("Unknown track")
-            color: Colours.palette.m3primary
+            color: Colours.palette.m3onSurface
             horizontalAlignment: Text.AlignHCenter
             font: Tokens.font.title.medium
             elide: Text.ElideRight
@@ -74,36 +74,36 @@ StyledClippingRect {
             elide: Text.ElideRight
         }
 
-        ButtonRow {
+        // Our look: borderless transport icons, bigger play/pause.
+        RowLayout {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: Tokens.spacing.medium
 
-            spacing: Tokens.spacing.extraSmall
+            spacing: Tokens.spacing.large
 
             IconButton {
-                type: IconButton.Tonal
+                type: IconButton.Text
                 icon: "skip_previous"
-                isRound: true
-                shapeMorph: true
+                font: Tokens.font.icon.large
+                inactiveOnColour: Colours.palette.m3onSurface
                 disabled: !Players.active?.canGoPrevious
                 onClicked: Players.active?.previous()
             }
 
             IconButton {
+                type: IconButton.Text
                 icon: Players.active?.isPlaying ? "pause" : "play_arrow"
-                isRound: true
-                shapeMorph: true
-                checked: Players.active?.isPlaying ?? false
+                font: Tokens.font.icon.extraLarge
+                inactiveOnColour: Colours.palette.m3onSurface
                 disabled: !Players.active?.canTogglePlaying
                 onClicked: Players.active?.togglePlaying()
-                implicitWidth: implicitHeight + Tokens.padding.largeIncreased * 2
             }
 
             IconButton {
-                type: IconButton.Tonal
+                type: IconButton.Text
                 icon: "skip_next"
-                isRound: true
-                shapeMorph: true
+                font: Tokens.font.icon.large
+                inactiveOnColour: Colours.palette.m3onSurface
                 disabled: !Players.active?.canGoNext
                 onClicked: Players.active?.next()
             }

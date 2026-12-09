@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import M3Shapes
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Services
@@ -21,7 +20,7 @@ StyledRect {
     }
 
     implicitHeight: layout.implicitHeight + layout.anchors.margins * 2
-    radius: Tokens.rounding.extraLarge
+    radius: Tokens.rounding.medium
     color: Colours.tPalette.m3surfaceContainer
 
     ServiceRef {
@@ -50,36 +49,9 @@ StyledRect {
             value: Strings.percentOne(Cpu.percentage)
             fillValue: Cpu.percentage
             colour: Colours.palette.m3primary
-            shapeColour: Colours.palette.m3primaryContainer
-            fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
-            shape: MaterialShape.Pentagon
-
-            MaterialShape {
-                x: cpu.mShape.pointAtAngle(45).x - implicitSize / 2 + Tokens.padding.medium
-                y: cpu.mShape.pointAtAngle(45).y - implicitSize / 2
-
-                shape: Cpu.temperature > 90 ? MaterialShape.SoftBurst : MaterialShape.Circle
-                color: Cpu.temperature > 90 ? Colours.palette.m3errorContainer : Colours.palette.m3secondaryContainer
-                implicitSize: {
-                    const size = Math.round(tempLabel.implicitHeight * 2);
-                    return size % 2 === 0 ? size : size + 1; // Ensure even size so center works properly
-                }
-
-                Behavior on color {
-                    CAnim {}
-                }
-
-                StyledText {
-                    id: tempLabel
-
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.04)
-
-                    text: Units.formatSensorTemp(Cpu.temperature)
-                    color: Cpu.temperature > 90 ? Colours.palette.m3onErrorContainer : Colours.palette.m3secondary
-                    font: Tokens.font.title.builders.medium.scale(cpu.width / 112).width(50).build()
-                }
-            }
+            fillColour: Qt.alpha(Colours.palette.m3primary, 0.3)
+            subText: Units.formatSensorTemp(Cpu.temperature)
+            subColour: Cpu.temperature > 90 ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
         }
 
         Resource {
@@ -87,9 +59,7 @@ StyledRect {
             value: Strings.percentOne(Memory.percentage)
             fillValue: Memory.percentage
             colour: Colours.palette.m3tertiary
-            shapeColour: Colours.palette.m3onTertiary
             fillColour: Qt.alpha(Colours.palette.m3tertiary, 0.3)
-            shape: MaterialShape.Slanted
         }
 
         Resource {
@@ -97,62 +67,34 @@ StyledRect {
             value: Strings.percentOne(Storage.percentage)
             fillValue: Storage.percentage
             colour: Colours.palette.m3secondary
-            shapeColour: Colours.palette.m3secondaryContainer
             fillColour: Qt.alpha(Colours.palette.m3secondary, 0.4)
-            shape: MaterialShape.Gem
         }
     }
 
-    component Resource: Item {
+    // Our look: a flat tile with the same radius as every card; the level is a plain flat fill from the bottom (no shapes, no wave).
+    component Resource: StyledClippingRect {
         id: res
 
         required property string icon
         required property string value
         required property color colour
-        required property color shapeColour
         property color fillColour
         property real fillValue: -1
-        property alias shape: shape.shape
-        readonly property alias mShape: shape
+        property string subText
+        property color subColour: Colours.palette.m3onSurfaceVariant
 
         Layout.fillWidth: true
         implicitHeight: width
+        radius: Tokens.rounding.medium
+        color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
 
-        Behavior on shapeColour {
-            CAnim {}
-        }
+        StyledRect {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
 
-        MaterialShape {
-            id: shape
-
-            implicitSize: res.width
-            color: Qt.alpha(res.shapeColour, 1)
-            opacity: res.shapeColour.a
-            layer.enabled: true
-        }
-
-        Loader {
-            id: fillLoader
-
-            anchors.fill: shape
-            active: res.fillValue >= 0
-            asynchronous: true
-
-            layer.enabled: active
-            layer.effect: Mask {
-                maskSource: shape
-            }
-
-            sourceComponent: Item {
-                WavyTopRect {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-
-                    implicitHeight: shape.implicitSize * res.fillValue
-                    color: res.fillColour
-                }
-            }
+            implicitHeight: res.height * Math.max(0, res.fillValue)
+            color: res.fillColour
         }
 
         ColumnLayout {
@@ -162,7 +104,7 @@ StyledRect {
             MaterialIcon {
                 Layout.alignment: Qt.AlignHCenter
                 text: res.icon
-                color: Colours.palette.m3secondary
+                color: Colours.palette.m3onSurface
                 fontStyle: Tokens.font.icon.builders.medium.scale(root.fontScale).build()
             }
 
@@ -171,6 +113,14 @@ StyledRect {
                 text: res.value
                 color: res.colour
                 font: Tokens.font.headline.builders.large.scale(root.fontScale).width(50).build()
+            }
+
+            StyledText {
+                Layout.alignment: Qt.AlignHCenter
+                visible: res.subText !== ""
+                text: res.subText
+                color: res.subColour
+                font: Tokens.font.title.builders.small.scale(root.fontScale).width(50).build()
             }
         }
 
