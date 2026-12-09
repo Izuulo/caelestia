@@ -4,14 +4,14 @@ import qs.components
 import qs.components.controls
 import qs.services
 
-// Two rings for Claude's rate limits: outer = 5 hour window, inner = weekly.
+// Two rings for Claude's rate limits, side by side: left = 5 hour window, right = weekly.
 // Hover (see Bar.checkPopout) opens popouts/ClaudeLimits.qml with the numbers.
-StyledRect {
+Item {
     id: root
 
     readonly property int ringStroke: 3
-    readonly property int outerSize: Tokens.sizes.bar.innerWidth - Tokens.padding.extraSmall * 2
-    readonly property int innerSize: outerSize - (ringStroke + 3) * 2
+    readonly property int gap: 2
+    readonly property int ringSize: Math.floor((Tokens.sizes.bar.innerWidth - gap) / 2)
 
     function ringColour(base: color, v: real): color {
         const l = ClaudeLimits.level(v);
@@ -19,15 +19,12 @@ StyledRect {
     }
 
     implicitWidth: Tokens.sizes.bar.innerWidth
-    implicitHeight: Tokens.sizes.bar.innerWidth
-
-    color: Colours.tPalette.m3surfaceContainer
-    radius: Tokens.rounding.full
+    implicitHeight: ringSize
     opacity: ClaudeLimits.hasData ? 1 : 0.5
 
     CircularProgress {
-        anchors.centerIn: parent
-        implicitSize: root.outerSize
+        x: 0
+        implicitSize: root.ringSize
         strokeWidth: root.ringStroke
         spacing: 0
         value: ClaudeLimits.fiveHour
@@ -42,8 +39,8 @@ StyledRect {
     }
 
     CircularProgress {
-        anchors.centerIn: parent
-        implicitSize: root.innerSize
+        x: root.ringSize + root.gap
+        implicitSize: root.ringSize
         strokeWidth: root.ringStroke
         spacing: 0
         value: ClaudeLimits.week
