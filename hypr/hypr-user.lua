@@ -34,7 +34,6 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(dots .. " splash in")             -- "Welcome to Caelestia" until its bar is up (only right after a switch)
     hl.exec_cmd("/usr/lib/pam_kwallet_init")      -- unlock KWallet with the login password, as in yomichi
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
-    hl.exec_cmd(home .. "/.config/quickshell/spotlight/scripts/start.sh")   -- Spotlight daemon (Super tap, Super+V), as in yomichi
 end)
 
 -- The keys every profile shares (config/hypr/binds-shared.lua). They replace Caelestia's binds on the same keys;
@@ -48,7 +47,13 @@ local function step_workspace(dir)
     local target = cur + dir
     if target >= 1 and target <= 10 then hl.dispatch(hl.dsp.focus({ workspace = target })) end
 end
-dofile(yhypr .. "/binds-shared.lua")({ scripts = yhypr .. "/scripts/", step = step_workspace })
+-- Tap Super / Super+Space / Super+V open Caelestia's own launcher (Spotlight's search is hosted inside it), so no
+-- separate Spotlight daemon runs here.
+dofile(yhypr .. "/binds-shared.lua")({
+    scripts = yhypr .. "/scripts/", step = step_workspace,
+    launcher = "qs -c caelestia ipc call drawers toggle launcher",
+    clipboard = "qs -c caelestia ipc call launcher open '#'",
+})
 
 -- ## Session
 hl.bind("SUPER + CTRL + ALT + Y", hl.dsp.exec_cmd(dots .. " switch yomichi"))   -- back to the yomichi desktop (dots)
