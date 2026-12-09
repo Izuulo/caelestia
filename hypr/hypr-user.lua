@@ -56,9 +56,12 @@ hl.bind("SUPER + CTRL + ALT + Y", hl.dsp.exec_cmd(dots .. " switch yomichi"))   
 hl.layer_rule({ match = { namespace = "dots-switch" }, blur = true, animation = "fade" })
 
 -- ## Mouse
--- Slower cursor: flat acceleration as in yomichi (same speed at any hand speed), sensitivity -1..1 (0 = device default).
--- Raise it toward 0 for faster, lower it for slower.
-hl.config({ input = { accel_profile = "flat", sensitivity = -0.35 } })
+-- Same cursor feel as yomichi: flat acceleration (same speed at any hand speed), sensitivity 0 (-1..1; lower = slower).
+hl.config({ input = { accel_profile = "flat", sensitivity = 0 } })
+
+-- ## Music
+-- Spotifast (class "spotifast") isn't in Caelestia's music_player tag, so send it to the Super+M workspace like Spotify.
+hl.window_rule({ match = { class = "^([Ss]potify|spotifast)$" }, workspace = "special:music" })
 
 -- ## Look
 -- kitty draws its own see-through background, so Hyprland keeps it opaque and its text stays crisp.
