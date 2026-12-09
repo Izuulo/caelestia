@@ -24,7 +24,16 @@ Searcher {
 
         model: {
             const enableDangerous = GlobalConfig.launcher.enableDangerousActions;
-            return GlobalConfig.launcher.actions.values.filter(a => a.enabled && (enableDangerous || !a.dangerous));
+            // ">power": Spotlight's power panel (lock, suspend, log out, reboot, shut down), listed first
+            const power = {
+                name: "Power",
+                description: "Lock, suspend, log out, reboot, shut down",
+                icon: "power_settings_new",
+                command: ["spotlightFace", "power"],
+                enabled: true,
+                dangerous: false
+            };
+            return [power, ...GlobalConfig.launcher.actions.values.filter(a => a.enabled && (enableDangerous || !a.dangerous))];
         }
 
         Action {}
@@ -43,7 +52,10 @@ Searcher {
             if (command.length === 0)
                 return;
 
-            if (command[0] === "autocomplete" && command.length > 1) {
+            if (command[0] === "spotlightFace" && command.length > 1) {
+                list.search.text = ""; // the typed ">power" is spent; the bar then shows the panel's title
+                Spotlight.openFace(command[1]); // the drawer stays open and shows the panel
+            } else if (command[0] === "autocomplete" && command.length > 1) {
                 list.search.text = `${GlobalConfig.launcher.actionPrefix}${command[1]} `;
             } else if (command[0] === "setMode" && command.length > 1) {
                 list.screenState.launcher = false;

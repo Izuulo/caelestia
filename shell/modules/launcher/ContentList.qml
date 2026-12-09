@@ -20,8 +20,10 @@ Item {
     required property int rounding
 
     readonly property bool showWallpapers: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
-    readonly property var currentList: showWallpapers ? wallpaperList.item : appList.item // Can be either ListView or PathView, so can't type properly
-    property string animState: showWallpapers ? "wallpapers" : "apps"
+    // A Spotlight face is open (a "Panels" row, a bare `~`, or `qs ipc call spotlight face <id>`): the drawer shows it instead of a list
+    readonly property bool showFace: Spotlight.ready && Spotlight.engine.face !== ""
+    readonly property var currentList: showWallpapers ? wallpaperList.item : showFace ? null : appList.item // Can be either ListView or PathView, so can't type properly
+    property string animState: showWallpapers ? "wallpapers" : showFace ? "face" : "apps"
 
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
@@ -52,6 +54,19 @@ Item {
                 root.implicitHeight: root.Tokens.sizes.launcher.wallpaperHeight + (filters.active ? filters.implicitHeight + root.Tokens.padding.medium : 0)
                 wallpaperList.active: true
                 filters.active: WallMeta.available
+            }
+        },
+        State {
+            name: "face"
+
+            // The drawer grows to the face's size (Spotlight's Panel does the same: at least the list's width). The face
+            // is full-bleed: it covers the drawer's padding on the top, left and right (faceLoader's negative margins), so
+            // its hero art reaches the drawer's edges; that is why the size is the face's minus that padding and clip is off.
+            PropertyChanges {
+                root.implicitWidth: Math.max(root.Tokens.sizes.launcher.itemWidth, faceLoader.implicitWidth - root.padding * 2)
+                root.implicitHeight: Math.min(root.maxHeight, faceLoader.implicitHeight - root.padding)
+                root.clip: false
+                faceLoader.active: true
             }
         }
     ]
@@ -88,6 +103,21 @@ Item {
 
             search: root.search
             screenState: root.screenState
+        }
+    }
+
+    Loader {
+        id: faceLoader
+
+        active: false
+
+        anchors.fill: parent
+        anchors.topMargin: -root.padding
+        anchors.leftMargin: -root.padding
+        anchors.rightMargin: -root.padding
+
+        sourceComponent: SpotlightFace {
+            rounding: root.rounding
         }
     }
 

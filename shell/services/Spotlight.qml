@@ -50,6 +50,10 @@ Singleton {
         if (engine)
             engine.flush();
     }
+    function openFace(id: string): void {
+        if (engine)
+            engine.openFace(id);
+    }
     function select(i: int): void {
         if (engine)
             engine.select(i);
@@ -71,6 +75,7 @@ Singleton {
             dir: root.dir,
             loadColors: false,
             disabledPrefixes: [">"],
+            flatIcons: true,
             colors: root.bridgedColors
         });
     }
@@ -100,6 +105,19 @@ Singleton {
         }
         function hide(): void {
             root.hide();
+        }
+        // Open a face (plugin id: power, settings, tankobon, lumen, …) in the open drawer; faceWith hands it an arg
+        // (Lumen's question). back() closes the face, like Esc.
+        function face(id: string): void {
+            root.openFace(id);
+        }
+        function faceWith(id: string, arg: string): void {
+            if (root.engine)
+                root.engine.openFace(id, arg);
+        }
+        function back(): void {
+            if (root.engine)
+                root.engine.closeFace();
         }
         function dump(): string {
             if (!root.engine)
