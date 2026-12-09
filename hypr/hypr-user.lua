@@ -55,6 +55,11 @@ hl.bind("SUPER + CTRL + ALT + Y", hl.dsp.exec_cmd(dots .. " switch yomichi"))   
 -- dots switch overlay: kitty-like glass over the wallpaper, faded in and out by Hyprland (as in yomichi)
 hl.layer_rule({ match = { namespace = "dots-switch" }, blur = true, animation = "fade" })
 
+-- ## Mouse
+-- Slower cursor: flat acceleration as in yomichi (same speed at any hand speed), sensitivity -1..1 (0 = device default).
+-- Raise it toward 0 for faster, lower it for slower.
+hl.config({ input = { accel_profile = "flat", sensitivity = -0.35 } })
+
 -- ## Look
 -- kitty draws its own see-through background, so Hyprland keeps it opaque and its text stays crisp.
 hl.window_rule({ match = { class = "kitty" }, opacity = "1.0 override" })
