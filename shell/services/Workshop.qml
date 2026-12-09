@@ -157,7 +157,7 @@ Singleton {
         id: debounce
 
         interval: 400
-        onTriggered: root.search()
+        onTriggered: if (root.wanted) root.search()
     }
 
     FileView {

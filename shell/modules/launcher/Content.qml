@@ -117,7 +117,7 @@ Item {
             const currentItem = list.currentList?.currentItem;
             if (currentItem) {
                 if (list.showWallpapers) {
-                    if (Colours.scheme === "dynamic" && !currentItem.remote && currentItem.modelData.path !== Wallpapers.actualCurrent)
+                    if (Colours.scheme === "dynamic" && currentItem.modelData.path !== Wallpapers.actualCurrent)
                         Wallpapers.previewColourLock = true;
                     if (currentItem.modelData.type)
                         WallMeta.apply(currentItem.modelData);

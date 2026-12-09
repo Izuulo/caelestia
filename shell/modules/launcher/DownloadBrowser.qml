@@ -7,6 +7,7 @@ pragma ComponentBehavior: Bound
 
 import "items"
 import QtQuick
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
@@ -17,11 +18,6 @@ Item {
     id: root
 
     required property var screenState
-
-    onSourceChanged: {
-        grid.currentIndex = 0;
-        grid.positionViewAtBeginning();
-    }
 
     property string source: "wallhaven" // "wallhaven" (Stills) | "workshop" (Animated)
     readonly property bool wallhaven: source === "wallhaven"
@@ -80,6 +76,11 @@ Item {
     ]
 
     signal closeRequested
+
+    onSourceChanged: {
+        grid.currentIndex = 0;
+        grid.positionViewAtBeginning();
+    }
 
     function loadMore(): void {
         if (wallhaven)
@@ -338,7 +339,9 @@ Item {
         anchors.leftMargin: Tokens.padding.large
         anchors.rightMargin: Tokens.padding.large
         clip: true
-        model: root.entries
+        model: ScriptModel {
+            values: root.entries
+        }
         cellWidth: Math.floor(width / columns)
         cellHeight: Math.round(cellWidth * 9 / 16) + Tokens.padding.large * 3
         keyNavigationEnabled: false
