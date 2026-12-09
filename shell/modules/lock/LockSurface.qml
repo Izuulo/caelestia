@@ -13,6 +13,8 @@ WlSessionLockSurface {
 
     required property WlSessionLock lock
     required property Pam pam
+    // Only the main screen shows the login UI; the others get the dimmed wallpaper and nothing else
+    property bool isMain: true
 
     readonly property alias unlocking: unlockAnim.running
 
@@ -172,7 +174,23 @@ WlSessionLockSurface {
 
         Loader {
             anchors.fill: parent
-            sourceComponent: Config.lock.useWallpaper ? wallpaperBackground : screencopyBackground
+            sourceComponent: Config.lock.useWallpaper || !root.isMain ? wallpaperBackground : screencopyBackground
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            opacity: root.isMain ? 0 : 0.45
+        }
+    }
+
+    // Keyboard focus follows the pointer, so it can land on a screen without the login UI:
+    // keep typing (and Enter) working there too
+    Item {
+        focus: !root.isMain
+        Keys.onPressed: event => {
+            if (!root.unlocking)
+                root.pam.handleKey(event);
         }
     }
 
@@ -202,7 +220,7 @@ WlSessionLockSurface {
         implicitWidth: size
         implicitHeight: size
 
-        visible: Config.lock.enabled
+        visible: Config.lock.enabled && root.isMain
         rotation: 180
         scale: 0
 
