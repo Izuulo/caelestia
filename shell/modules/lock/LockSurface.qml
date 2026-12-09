@@ -174,13 +174,13 @@ WlSessionLockSurface {
 
         Loader {
             anchors.fill: parent
-            sourceComponent: Config.lock.useWallpaper || !root.isMain ? wallpaperBackground : screencopyBackground
+            sourceComponent: wallpaperBackground
         }
 
         Rectangle {
             anchors.fill: parent
             color: "black"
-            opacity: root.isMain ? 0 : 0.45
+            opacity: 0.45
         }
     }
 
@@ -191,14 +191,6 @@ WlSessionLockSurface {
         Keys.onPressed: event => {
             if (!root.unlocking)
                 root.pam.handleKey(event);
-        }
-    }
-
-    Component {
-        id: screencopyBackground
-
-        ScreencopyView {
-            captureSource: root.screen
         }
     }
 
