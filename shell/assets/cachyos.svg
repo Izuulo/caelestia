@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CachyOS mark as a flat one-colour shape (the C and its three dots), so the shell can recolour it
+     with the theme like its own logo. Geometry is from the distro's /usr/share/icons/cachyos.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1 1.1 62.5 62.5" width="128" height="128">
+  <g transform="matrix(0.14586725,0,0,0.14586725,-33.936112,-11.122661)" fill="#ffffff">
+    <path d="M 340.70181,142.33354 H 527.16034 L 479.95858,224.0895 H 378.83956 l -42.13335,72.97713 42.72023,73.99374 h 197.24578 l -48.40146,83.83394 H 336.69907 L 244.27316,294.80782 332.75762,141.54814 Z"/>
+    <circle cx="627.52777" cy="339.7016" r="31.819033"/>
+    <circle cx="546.04193" cy="272.72369" r="24.156057"/>
+    <circle cx="578.63159" cy="179.49995" r="12.438524"/>
+  </g>
+</svg>
