@@ -19,7 +19,6 @@ Singleton {
     property var extras: [] // videos and Wallpaper Engine scenes (not in Caelestia's file list)
 
     property string tab: "all"
-    property int colour: -1 // Wallhaven's colour filter in the download window (bucket 0-11, 12 = grey)
     property string remote: "" // the download window is open on this source: "wallhaven" | "workshop" (DownloadBrowser sets it)
 
     // Strip entries: plain objects with path (what CachingImage shows), relativePath (label), file (picture to
@@ -48,7 +47,7 @@ Singleton {
         return hue === 99 ? 12 : hue;
     }
 
-    // The Wallhaven tab: wallhaven.cc results (Wallhaven.qml runs the search; the colour dot goes along).
+    // The Wallhaven tab: wallhaven.cc results (Wallhaven.qml runs the search).
     // Only the results shape the model: download state is read per thumbnail, so a download doesn't rebuild the strip.
     readonly property var wallhavenEntries: Wallhaven.results.map(r => ({
                 path: r.thumb,
@@ -89,12 +88,6 @@ Singleton {
         target: Wallhaven
         property: "wanted"
         value: root.remote === "wallhaven"
-    }
-
-    Binding {
-        target: Wallhaven
-        property: "colour"
-        value: root.colour
     }
 
     function query(search: string): var {

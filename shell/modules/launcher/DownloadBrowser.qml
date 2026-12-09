@@ -12,6 +12,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.components
 import qs.components.controls
+import qs.components.effects
 import qs.services
 
 Item {
@@ -211,7 +212,7 @@ Item {
             }
         }
 
-        // sort + category / kind chips, and Wallhaven's colour dots
+        // sort + category / kind chips
         Row {
             id: filters
 
@@ -277,58 +278,13 @@ Item {
                 onClicked: if (Workshop.scenes || !on)
                     Workshop.videos = !on
             }
-
-            Item {
-                visible: root.wallhaven
-                implicitWidth: Tokens.spacing.medium
-                implicitHeight: 1
-            }
-
-            Repeater {
-                model: root.wallhaven ? 13 : 0
-
-                Item {
-                    id: dot
-
-                    required property int index
-                    readonly property bool on: WallMeta.colour === index
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: Tokens.padding.large + Tokens.padding.small
-                    implicitHeight: implicitWidth
-
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: parent.width - 4
-                        height: width
-                        radius: width / 2
-                        color: "transparent"
-                        border.width: dot.on ? 2 : 0
-                        border.color: Colours.palette.m3onSurface
-                    }
-
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: parent.width - 9
-                        height: width
-                        radius: width / 2
-                        // same buckets as yomichi's picker: 12 hues from red, then grey
-                        color: dot.index === 12 ? Qt.hsla(0, 0, 0.55, 1) : Qt.hsla(dot.index / 12, 0.65, 0.55, 1)
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: WallMeta.colour = dot.on ? -1 : dot.index
-                    }
-                }
-            }
         }
     }
 
     GridView {
         id: grid
 
+        readonly property real fadeAmount: 0.12
         readonly property int columns: Math.max(2, Math.floor(width / (Tokens.sizes.launcher.wallpaperWidth * 0.75)))
 
         anchors.top: header.bottom
@@ -339,6 +295,35 @@ Item {
         anchors.leftMargin: Tokens.padding.large
         anchors.rightMargin: Tokens.padding.large
         clip: true
+
+        // the bottom of the list fades out instead of ending in a hard line above the buttons
+        layer.enabled: true
+        layer.effect: Mask {
+            maskSource: fadeMask
+
+            Rectangle {
+                id: fadeMask
+
+                layer.enabled: true
+                visible: false
+                implicitWidth: grid.width
+                implicitHeight: grid.height
+
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+
+                    GradientStop {
+                        color: Qt.alpha("black", 1)
+                        position: 1 - grid.fadeAmount
+                    }
+                    GradientStop {
+                        color: Qt.alpha("black", 0)
+                        position: 1
+                    }
+                }
+            }
+        }
+
         model: ScriptModel {
             values: root.entries
         }
@@ -356,6 +341,9 @@ Item {
                 root.loadMore();
         }
         onAtYEndChanged: if (atYEnd && count > 0)
+            root.loadMore()
+        // a tall window can show a whole page without scrolling: keep loading until it is full (or there is no more)
+        onContentHeightChanged: if (count > 0 && contentHeight <= height)
             root.loadMore()
 
         delegate: DownloadItem {
