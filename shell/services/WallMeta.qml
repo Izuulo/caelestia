@@ -106,7 +106,8 @@ Singleton {
                 return false;
             if (colour >= 0 && e.bucket !== colour)
                 return false;
-            const hay = (e.relativePath + " " + e.tags.join(" ")).toLowerCase();
+            const kind = e.type === "we" ? "engine scene wallpaper engine" : e.type === "video" ? "video" : "";
+            const hay = (e.relativePath + " " + e.key + " " + kind + " " + e.tags.join(" ")).toLowerCase();
             return words.every(w => hay.includes(w));
         });
     }
@@ -248,7 +249,7 @@ Singleton {
                         extras.push({
                             path: w.thumb || w.thumb_sm,
                             file: w.video_file || "",
-                            relativePath: (w.type === "we" ? "Engine" : "Video") + (tags.length ? " · " + tags.slice(0, 2).join(", ") : ""),
+                            relativePath: w.name, // the title (the badge says video / scene); searched like the tags
                             key: w.name,
                             weId: w.we_id || "",
                             type: w.type,
