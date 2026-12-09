@@ -45,8 +45,9 @@ Item {
             readonly property real angle: modelData * 2 * Math.PI / GlobalConfig.services.visualiserBars
             readonly property real dist: shapeEdgeDist + value * root.maxMagnitude
             readonly property real shapeEdgeDist: {
-                cover.shape.rotation; // Update when shape rotation changes
-                const sDist = cover.shape.distanceAtAngle(modelData * 360 / GlobalConfig.services.visualiserBars + 90);
+                // The cover is a rounded square: the edge is half its width away along the axes,
+                // further along the diagonals.
+                const sDist = cover.width / 2 / Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle)));
                 return sDist + root.spacing + strokeWidth / 2;
             }
             readonly property real cos: Math.cos(angle)
@@ -75,7 +76,7 @@ Item {
         id: cover
 
         anchors.centerIn: parent
-        shape.shape: MaterialShape.Cookie9Sided
+        cornerRadius: Tokens.rounding.small
         implicitWidth: Tokens.sizes.dashboard.mediaCoverArtSize
         implicitHeight: Tokens.sizes.dashboard.mediaCoverArtSize
     }
