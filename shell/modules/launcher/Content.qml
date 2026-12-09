@@ -19,8 +19,10 @@ Item {
     readonly property int padding: Tokens.padding.large
     readonly property int rounding: Tokens.rounding.extraLarge
 
+    readonly property bool searchShown: !list.showDownloads // the download window has its own search field
+
     implicitWidth: listWrapper.width + padding * 2
-    implicitHeight: search.height + listWrapper.height + padding + search.anchors.bottomMargin
+    implicitHeight: (searchShown ? search.height + search.anchors.bottomMargin : 0) + listWrapper.height + padding
 
     Item {
         id: listWrapper
@@ -29,7 +31,7 @@ Item {
         implicitHeight: list.height + root.padding
 
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: search.top
+        anchors.bottom: root.searchShown ? search.top : parent.bottom
         anchors.bottomMargin: root.padding
 
         ContentList {
@@ -57,6 +59,7 @@ Item {
         id: search
 
         objectName: "launcherSearch"
+        visible: root.searchShown
 
         anchors.left: parent.left
         anchors.right: parent.right

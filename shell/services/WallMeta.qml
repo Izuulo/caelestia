@@ -19,6 +19,7 @@ Singleton {
 
     property string tab: "all"
     property int colour: -1
+    property string remote: "" // the download window is open on this source: "wallhaven" | "workshop" (DownloadBrowser sets it)
 
     // Strip entries: plain objects with path (what CachingImage shows), relativePath (label), file (picture to
     // apply), type, tags, favourite, key (skwd name).
@@ -80,13 +81,13 @@ Singleton {
     Binding {
         target: Workshop
         property: "wanted"
-        value: root.tab === "workshop"
+        value: root.tab === "workshop" || root.remote === "workshop"
     }
 
     Binding {
         target: Wallhaven
         property: "wanted"
-        value: root.tab === "wallhaven"
+        value: root.tab === "wallhaven" || root.remote === "wallhaven"
     }
 
     Binding {
@@ -156,6 +157,21 @@ Singleton {
         } else {
             applyWhenListed = "";
         }
+    }
+
+    // A Wallhaven / Workshop entry: "local" (it's in the folder), "downloading" (queued too), "error", or "" (not here yet).
+    // Reads the services' maps, so a binding that calls this updates as downloads progress.
+    function remoteState(entry: var): string {
+        const k = entry.key;
+        if (entry.type === "workshop") {
+            const s = Workshop.status[k] ?? "";
+            return Workshop.local[k] || s === "done" ? "local" : s === "queued" || s === "downloading" ? "downloading" : s === "error" || s === "auth_error" ? "error" : "";
+        }
+        return Wallhaven.local[k] ? "local" : Wallhaven.status[k] ?? "";
+    }
+
+    function remoteProgress(entry: var): real {
+        return (entry.type === "workshop" ? Workshop.progress : Wallhaven.progress)[entry.key] ?? 0;
     }
 
     function toggleFavourite(entry: var): void {
