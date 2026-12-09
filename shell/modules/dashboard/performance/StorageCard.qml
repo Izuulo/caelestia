@@ -15,7 +15,7 @@ StyledRect {
     readonly property color accent: Colours.palette.m3secondary
     readonly property real percentage: Storage.primaryDisk?.perc ?? 0
 
-    color: Colours.tPalette.m3surfaceContainer
+    color: "transparent"
     radius: Tokens.rounding.medium
 
     implicitWidth: layout.implicitWidth + layout.anchors.margins * 2

@@ -17,7 +17,7 @@ StyledRect {
     required property real usage
     required property real temperature
 
-    color: Colours.tPalette.m3surfaceContainer
+    color: "transparent"
     radius: Tokens.rounding.medium
 
     implicitWidth: Tokens.sizes.dashboard.perfHeroCardWidth

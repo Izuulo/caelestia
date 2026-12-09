@@ -10,7 +10,7 @@ import qs.services
 StyledRect {
     id: root
 
-    color: Colours.tPalette.m3surfaceContainer
+    color: "transparent"
     radius: Tokens.rounding.medium
 
     implicitWidth: Tokens.sizes.dashboard.perfNetworkCardWidth
