@@ -63,6 +63,9 @@ hl.config({ input = { accel_profile = "flat", sensitivity = 0 } })
 -- Spotifast (class "spotifast") isn't in Caelestia's music_player tag, so send it to the Super+M workspace like Spotify.
 hl.window_rule({ match = { class = "^([Ss]potify|spotifast)$" }, workspace = "special:music" })
 
+-- ## Theme
+hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd(home .. "/.local/bin/theme-mode toggle"))   -- monochrome <-> wallpaper-coloured theme (tm)
+
 -- ## Look
 -- kitty draws its own see-through background, so Hyprland keeps it opaque and its text stays crisp.
 hl.window_rule({ match = { class = "kitty" }, opacity = "1.0 override" })
