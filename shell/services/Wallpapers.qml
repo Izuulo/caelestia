@@ -27,6 +27,8 @@ Searcher {
     // Izuulo/caelestia: a video or Wallpaper Engine scene plays under the shell (skwd-daemon's player, Background
     // layer). The picture stays current (its first frame, for colours) but isn't drawn. Kept across restarts.
     property bool video: false
+    property var videoWhat: null // {type: "video", path} / {type: "we", we_id}: what skwd plays (WallVideoSync)
+    property bool videoKnown: false // the flag has been read
     readonly property string videoFlagPath: `${Paths.state}/wallpaper/video`
 
     function getCategoryFor(w: FileSystemEntry): string {
@@ -47,17 +49,20 @@ Searcher {
     }
 
     // The video's first frame becomes the picture (colours follow); the player itself is started by the caller.
-    function videoOn(frame: string): void {
+    // WHAT ({type, path} / {type, we_id}) is what it plays, so a restart can bring it back (WallVideoSync).
+    function videoOn(frame: string, what: var): void {
         if (frame) {
             actualCurrent = frame;
             Quickshell.execDetached(["caelestia", "wallpaper", "-f", frame, ...smartArg]);
         }
         video = true;
-        videoFlag.setText("1\n");
+        videoWhat = what?.type ? what : null;
+        videoFlag.setText(JSON.stringify(videoWhat ?? {}) + "\n");
     }
 
     function videoOff(): void {
         video = false;
+        videoWhat = null;
         videoFlag.setText("");
     }
 
@@ -114,9 +119,14 @@ done; true`]);
         }
 
         // Izuulo/caelestia: a video / scene is playing underneath (FRAME: its first frame, for colours; "" keeps
-        // the picture); videoOff shows the picture again without stopping anything.
-        function videoOn(frame: string): void {
-            root.videoOn(frame);
+        // the picture; WHAT: JSON {type: "video", path} / {type: "we", we_id}); videoOff shows the picture again
+        // without stopping anything.
+        function videoOn(frame: string, what: string): void {
+            let w = null;
+            try {
+                w = JSON.parse(what || "null");
+            } catch (e) {}
+            root.videoOn(frame, w);
         }
 
         function videoOff(): void {
@@ -156,7 +166,21 @@ done; true`]);
 
         path: root.videoFlagPath
         printErrors: false
-        onLoaded: root.video = text().trim() === "1"
+        onLoaded: {
+            const t = text().trim();
+            let w = null;
+            try {
+                w = JSON.parse(t);
+            } catch (e) {}
+            root.video = t !== "";
+            root.videoWhat = w?.type ? w : null;
+            root.videoKnown = true;
+        }
+        onLoadFailed: root.videoKnown = true
+    }
+
+    WallVideoSync {
+        wallpapers: root
     }
 
     FileSystemModel {

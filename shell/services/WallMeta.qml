@@ -245,7 +245,13 @@ exit 127`, "sh", Quickshell.shellDir, file, JSON.stringify(weId ? {
                     type: "video",
                     path: file
                 })]);
-            Wallpapers.videoOn("");
+            Wallpapers.videoOn("", weId ? {
+                type: "we",
+                we_id: weId
+            } : {
+                type: "video",
+                path: file
+            });
         }
     }
 }
