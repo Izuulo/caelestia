@@ -1,0 +1,3 @@
+-- Copy to local.lua (gitignored; dots install caelestia does it once): this machine's Hyprland lines for Caelestia,
+-- loaded by hypr-user.lua. Usually just the monitors, e.g.:
+-- hl.monitor({ output = "DP-1", mode = "2560x1440@240", position = "0x0", scale = 1 })
