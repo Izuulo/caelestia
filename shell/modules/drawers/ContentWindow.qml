@@ -179,7 +179,6 @@ StyledWindow {
 
             panel: panels.dashboard
             deformAmount: 0.1
-            visible: false // Our look: no panel behind the dashboard cards
         }
 
         PanelBg {
