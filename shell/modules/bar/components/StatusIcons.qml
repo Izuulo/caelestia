@@ -40,7 +40,7 @@ StyledRect {
         return false;
     }
 
-    color: Colours.tPalette.m3surfaceContainer
+    color: "transparent" // no pill behind the status icons
     radius: Tokens.rounding.full
 
     clip: true
