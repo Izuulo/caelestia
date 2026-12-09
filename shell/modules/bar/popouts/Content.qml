@@ -37,6 +37,11 @@ Item {
         }
 
         Popout {
+            name: "claudelimits"
+            sourceComponent: LimitsPopout {}
+        }
+
+        Popout {
             id: networkPopout
 
             name: "network"
