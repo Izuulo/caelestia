@@ -11,5 +11,5 @@ out=$(env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE XDG_RUNTI
       QML_IMPORT_PATH="$upstream/lib/qt6/qml" timeout 15 "$upstream/bin/qs" -p "$R/checks/spotlight-spike" -n 2>&1)
 rm -rf "$rt"
 printf '%s\n' "$out" | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'SPIKE|ERROR|WARN' | head -20
-printf '%s\n' "$out" | grep -q 'SPIKE apps \[.' && printf '%s\n' "$out" | grep -q 'SPIKE calc \["8"\]' && { echo "SPIKE OK"; exit 0; }
+printf '%s\n' "$out" | grep -q 'SPIKE apps \["' && printf '%s\n' "$out" | grep -q 'SPIKE calc \["8"\]' && { echo "SPIKE OK"; exit 0; }
 echo "SPIKE FAILED"; exit 1
