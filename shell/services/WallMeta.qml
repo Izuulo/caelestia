@@ -46,7 +46,35 @@ Singleton {
         return hue === 99 ? 12 : hue;
     }
 
+    // The Wallhaven tab: wallhaven.cc results (Wallhaven.qml runs the search; the colour dot goes along).
+    // Only the results shape the model: download state is read per thumbnail, so a download doesn't rebuild the strip.
+    readonly property var wallhavenEntries: Wallhaven.results.map(r => ({
+                path: r.thumb,
+                full: r.full,
+                relativePath: [r.resolution, r.category].filter(x => x).join(" · "),
+                key: r.id,
+                type: "wallhaven",
+                tags: [],
+                bucket: -1,
+                favourite: false,
+                uses: 0
+            }))
+
+    Binding {
+        target: Wallhaven
+        property: "wanted"
+        value: root.tab === "wallhaven"
+    }
+
+    Binding {
+        target: Wallhaven
+        property: "colour"
+        value: root.colour
+    }
+
     function query(search: string): var {
+        if (tab === "wallhaven")
+            return wallhavenEntries;
         const words = search.toLowerCase().split(/\s+/).filter(w => w);
         return entries.filter(e => {
             if (tab === "fav" ? !e.favourite : tab !== "all" && e.type !== tab)
@@ -62,11 +90,21 @@ Singleton {
     // Caelestia switches underneath (`wallfx apply`, WALLFX_TARGET=caelestia). Without wallfx it's a plain set.
     // Videos and Engine scenes come in step 4.
     function apply(entry: var): void {
+        if (entry.type === "wallhaven") {
+            Wallhaven.download(entry.key, entry.full, true); // applied when it's here (onDownloaded)
+            return;
+        }
         if (entry.type !== "static")
             return;
         fxProc.file = entry.file;
         fxProc.running = false;
         fxProc.running = true;
+    }
+
+    // shift ↵ in the Wallhaven tab: into the wallpaper folder (and skwd), not applied
+    function download(entry: var): void {
+        if (entry.type === "wallhaven")
+            Wallhaven.download(entry.key, entry.full, false);
     }
 
     function toggleFavourite(entry: var): void {
@@ -89,6 +127,19 @@ Singleton {
     }
 
     Component.onCompleted: refresh()
+
+    Connections {
+        function onDownloaded(id: string, file: string, andApply: bool): void {
+            root.refresh();
+            if (andApply)
+                root.apply({
+                    type: "static",
+                    file
+                });
+        }
+
+        target: Wallhaven
+    }
 
     Process {
         id: listProc

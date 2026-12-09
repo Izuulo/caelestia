@@ -12,6 +12,8 @@ Item {
 
     required property var modelData // FileSystemEntry, or a WallMeta entry (same path / relativePath)
     required property ScreenState screenState
+    readonly property bool remote: root.modelData.type === "wallhaven"
+    readonly property string whState: remote ? (Wallhaven.local[root.modelData.key] ? "local" : Wallhaven.status[root.modelData.key] ?? "") : ""
 
     scale: 0.5
     opacity: 0
@@ -67,9 +69,19 @@ Item {
             fontStyle: Tokens.font.icon.builders.extraLarge.scale(2).weight(Font.DemiBold).build()
         }
 
+        // Wallhaven results are remote thumbnails: a plain Image, no Caelestia cache
+        Image {
+            anchors.fill: parent
+            visible: root.remote
+            asynchronous: true
+            fillMode: Image.PreserveAspectCrop
+            source: root.remote ? root.modelData.path : ""
+        }
+
         CachingImage {
             anchors.fill: parent
-            path: root.modelData.path
+            visible: !root.remote
+            path: root.remote ? "" : root.modelData.path
             smooth: !root.PathView.view.moving
             sourceSize: {
                 const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
@@ -101,11 +113,26 @@ Item {
                 }
                 MaterialIcon {
                     visible: (root.modelData.type ?? "static") !== "static"
-                    text: root.modelData.type === "we" ? "animation" : "play_circle"
-                    color: Colours.palette.m3primary
+                    // Wallhaven: ✓ in the folder, ↓ not yet (error = retry), a spinner-ish hourglass while it comes
+                    text: root.remote ? (root.whState === "local" ? "check_circle" : root.whState === "downloading" ? "hourglass_top" : root.whState === "error" ? "error" : "download")
+                        : root.modelData.type === "we" ? "animation" : "play_circle"
+                    fill: root.whState === "local" ? 1 : 0
+                    color: root.whState === "error" ? Colours.palette.m3error : Colours.palette.m3primary
                 }
             }
         }
+    }
+
+    // download progress along the bottom of the thumbnail
+    StyledRect {
+        visible: root.whState === "downloading"
+        anchors.left: image.left
+        anchors.bottom: image.bottom
+        anchors.margins: Tokens.padding.small
+        implicitHeight: 4
+        implicitWidth: (image.width - Tokens.padding.small * 2) * (Wallhaven.progress[root.modelData.key] ?? 0)
+        radius: Tokens.rounding.full
+        color: Colours.palette.m3primary
     }
 
     StyledText {

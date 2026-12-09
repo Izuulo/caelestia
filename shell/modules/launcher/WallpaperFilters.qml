@@ -1,7 +1,8 @@
 pragma ComponentBehavior: Bound
 
 // Izuulo/caelestia: the filter row above the >wallpaper strip (rice piece 3, layout A).
-// Tabs (All / Pictures / Videos / Engine / favourites), yomichi's colour buckets, and a count with key hints.
+// Tabs (All / Pictures / Videos / Engine / Wallhaven / favourites), yomichi's colour buckets, and a count with key hints.
+// In the Wallhaven tab: sort (Toplist / Latest / Relevance) and category (General / Anime / People) chips.
 
 import QtQuick
 import Caelestia.Config
@@ -32,10 +33,83 @@ Item {
             label: Tr.tr("Engine")
         },
         {
+            id: "wallhaven",
+            label: "Wallhaven"
+        },
+        {
             id: "fav",
             icon: "favorite"
         }
     ]
+    readonly property var sorts: [
+        {
+            id: "toplist",
+            label: Tr.tr("Toplist")
+        },
+        {
+            id: "date_added",
+            label: Tr.tr("Latest")
+        },
+        {
+            id: "relevance",
+            label: Tr.tr("Relevance")
+        }
+    ]
+    readonly property var cats: [Tr.tr("General"), Tr.tr("Anime"), Tr.tr("People")]
+    readonly property bool wallhaven: WallMeta.tab === "wallhaven"
+
+    // Material 3 filter chip: secondaryContainer when on, outline when off
+    component Chip: StyledRect {
+        id: chip
+
+        property bool on
+        property string label
+        property string icon
+
+        signal clicked
+
+        anchors.verticalCenter: parent?.verticalCenter
+        implicitWidth: chipContent.implicitWidth + Tokens.padding.large * 2
+        implicitHeight: chipContent.implicitHeight + Tokens.padding.small * 2
+        radius: Tokens.rounding.full
+        color: on ? Colours.palette.m3secondaryContainer : "transparent"
+        border.width: on ? 0 : 1
+        border.color: Colours.palette.m3outlineVariant
+
+        StateLayer {
+            radius: chip.radius
+            color: Colours.palette.m3onSecondaryContainer
+            onClicked: chip.clicked()
+        }
+
+        Item {
+            id: chipContent
+
+            anchors.centerIn: parent
+            implicitWidth: chip.icon ? chipIcon.implicitWidth : chipText.implicitWidth
+            implicitHeight: Math.max(chipIcon.implicitHeight, chipText.implicitHeight)
+
+            MaterialIcon {
+                id: chipIcon
+
+                anchors.centerIn: parent
+                visible: !!chip.icon
+                text: chip.icon
+                fill: chip.on ? 1 : 0
+                color: chip.on ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+            }
+
+            StyledText {
+                id: chipText
+
+                anchors.centerIn: parent
+                visible: !chip.icon
+                text: chip.label
+                font: Tokens.font.label.medium
+                color: chip.on ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+            }
+        }
+    }
 
     implicitWidth: row.implicitWidth + Tokens.spacing.large + hint.implicitWidth
     implicitHeight: row.implicitHeight
@@ -50,52 +124,13 @@ Item {
         Repeater {
             model: root.tabs
 
-            StyledRect {
-                id: chip
-
+            Chip {
                 required property var modelData
-                readonly property bool on: WallMeta.tab === modelData.id
 
-                implicitWidth: chipContent.implicitWidth + Tokens.padding.large * 2
-                implicitHeight: chipContent.implicitHeight + Tokens.padding.small * 2
-                radius: Tokens.rounding.full
-                color: on ? Colours.palette.m3secondaryContainer : "transparent"
-                border.width: on ? 0 : 1
-                border.color: Colours.palette.m3outlineVariant
-
-                StateLayer {
-                    radius: chip.radius
-                    color: Colours.palette.m3onSecondaryContainer
-                    onClicked: WallMeta.tab = chip.on && chip.modelData.id !== "all" ? "all" : chip.modelData.id
-                }
-
-                Item {
-                    id: chipContent
-
-                    anchors.centerIn: parent
-                    implicitWidth: chip.modelData.icon ? icon.implicitWidth : text.implicitWidth
-                    implicitHeight: Math.max(icon.implicitHeight, text.implicitHeight)
-
-                    MaterialIcon {
-                        id: icon
-
-                        anchors.centerIn: parent
-                        visible: !!chip.modelData.icon
-                        text: chip.modelData.icon ?? ""
-                        fill: chip.on ? 1 : 0
-                        color: chip.on ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                    }
-
-                    StyledText {
-                        id: text
-
-                        anchors.centerIn: parent
-                        visible: !chip.modelData.icon
-                        text: chip.modelData.label ?? ""
-                        font: Tokens.font.label.medium
-                        color: chip.on ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
-                    }
-                }
+                on: WallMeta.tab === modelData.id
+                label: modelData.label ?? ""
+                icon: modelData.icon ?? ""
+                onClicked: WallMeta.tab = on && modelData.id !== "all" ? "all" : modelData.id
             }
         }
 
@@ -143,6 +178,49 @@ Item {
                 }
             }
         }
+
+        Item {
+            visible: root.wallhaven
+            implicitWidth: Tokens.spacing.medium
+            implicitHeight: 1
+        }
+
+        Repeater {
+            model: root.wallhaven ? root.sorts : []
+
+            Chip {
+                required property var modelData
+
+                on: Wallhaven.sorting === modelData.id
+                label: modelData.label
+                onClicked: Wallhaven.sorting = modelData.id
+            }
+        }
+
+        Item {
+            visible: root.wallhaven
+            implicitWidth: Tokens.spacing.small
+            implicitHeight: 1
+        }
+
+        Repeater {
+            model: root.wallhaven ? root.cats : []
+
+            Chip {
+                required property string modelData
+                required property int index
+
+                on: Wallhaven.categories[index] === "1"
+                label: modelData
+                onClicked: {
+                    // flip one category, never all three off
+                    const c = Wallhaven.categories.split("");
+                    c[index] = c[index] === "1" ? "0" : "1";
+                    if (c.includes("1"))
+                        Wallhaven.categories = c.join("");
+                }
+            }
+        }
     }
 
     StyledText {
@@ -154,7 +232,10 @@ Item {
         anchors.leftMargin: Tokens.spacing.large
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideLeft
-        text: Tr.tr("%1 of %2  ·  ←→ browse  ·  ↵ apply").arg(root.count).arg(WallMeta.entries.length)
+        text: !root.wallhaven ? Tr.tr("%1 of %2  ·  ←→ browse  ·  ↵ apply").arg(root.count).arg(WallMeta.entries.length)
+            : Wallhaven.error ? Wallhaven.error
+            : Wallhaven.loading && !root.count ? Tr.tr("searching wallhaven.cc…")
+            : Tr.tr("%1  ·  ↵ download + apply  ·  shift ↵ download").arg(root.count)
         font: Tokens.font.label.small
         color: Colours.palette.m3outline
     }
