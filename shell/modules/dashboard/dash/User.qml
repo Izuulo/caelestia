@@ -107,7 +107,7 @@ Item {
                 MaterialShape {
                     anchors.centerIn: parent
                     implicitSize: parent.height * 0.7
-                    shape: MaterialShape.Diamond
+                    shape: MaterialShape.Circle
                     color: Colours.palette.m3primary
                     scale: mouse.pressed ? 0.9 : mouse.containsMouse ? 1 : 0.7
 
@@ -132,12 +132,13 @@ Item {
         }
     }
 
-    MaterialShape {
+    StyledRect {
         id: logoShape
 
         x: Tokens.padding.extraSmall
-        implicitSize: Tokens.sizes.dashboard.logoSize + Tokens.padding.small * 2
-        shape: MaterialShape.Gem
+        implicitWidth: Tokens.sizes.dashboard.logoSize + Tokens.padding.small * 2
+        implicitHeight: implicitWidth
+        radius: Tokens.rounding.full
         color: Colours.palette.m3primaryContainer
 
         Behavior on color {
@@ -188,40 +189,13 @@ Item {
     }
 
     StyledRect {
-        id: bubble1
-
-        anchors.left: pfpContainer.right
-        anchors.top: bubble2.bottom
-        anchors.leftMargin: Tokens.spacing.small
-        anchors.topMargin: -Tokens.spacing.extraSmall
-
-        implicitWidth: 10
-        implicitHeight: 10
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3secondaryContainer
-    }
-
-    StyledRect {
-        id: bubble2
-
-        anchors.left: bubble1.right
-        anchors.verticalCenter: wmContainer.bottom
-        anchors.leftMargin: Tokens.spacing.extraSmall
-
-        implicitWidth: 15
-        implicitHeight: 15
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3secondaryContainer
-    }
-
-    StyledRect {
         id: wmContainer
 
-        anchors.left: bubble2.left
-        anchors.leftMargin: -Tokens.padding.medium
+        anchors.left: pfpContainer.right
+        anchors.leftMargin: Tokens.spacing.small
         y: Tokens.padding.extraSmall
 
-        radius: Tokens.rounding.largeIncreased
+        radius: Tokens.rounding.medium
         color: Colours.palette.m3secondaryContainer
         implicitWidth: wmLabel.implicitWidth + Tokens.padding.medium * 2
         implicitHeight: wmLabel.implicitHeight + Tokens.padding.small * 2

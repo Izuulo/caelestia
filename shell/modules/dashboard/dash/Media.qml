@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import Caelestia.Components
 import Caelestia.Config
 import Caelestia.I18n
@@ -18,8 +19,6 @@ Item {
         const active = Players.active;
         return active?.length ? (active.position % active.length) / active.length : 0;
     }
-
-    readonly property real arcCoverGap: Tokens.spacing.extraSmall
 
     anchors.top: parent.top
     anchors.bottom: parent.bottom
@@ -39,125 +38,104 @@ Item {
         onTriggered: Players.active?.positionChanged()
     }
 
-    ServiceRef {
-        service: Audio.beatTracker
-    }
+    // Our look: rounded-rect cover, straight progress line, borderless icons, block centred in the card.
+    ColumnLayout {
+        id: block
 
-    CircularProgress {
-        id: prog
-
-        anchors.centerIn: cover
-        implicitSize: cover.width + root.arcCoverGap + thickness * 2
-
-        fgColour: Colours.palette.m3primary
-        strokeWidth: Tokens.sizes.dashboard.mediaProgressThickness
-        startAngle: -90 - sweepAngle / 2
-        sweepAngle: Tokens.sizes.dashboard.mediaProgressSweep
-        value: root.playerProgress
-
-        wavy: true
-        waveFrequency: 8
-        waveDuration: 2000
-        wavePaused: !Players.active?.isPlaying
-    }
-
-    CoverArt {
-        id: cover
-
-        anchors.top: parent.top
+        anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: Tokens.padding.medium + root.arcCoverGap + prog.thickness
-        implicitHeight: width
-    }
-
-    StyledText {
-        id: title
-
-        anchors.top: cover.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: Tokens.spacing.medium
-
-        animate: true
-        horizontalAlignment: Text.AlignHCenter
-        text: (Players.active?.trackTitle ?? Tr.tr("No media")) || Tr.tr("Unknown title")
-        color: Colours.palette.m3primary
-        font: Tokens.font.title.small
-
-        width: parent.implicitWidth - Tokens.padding.extraLargeIncreased
-        elide: Text.ElideRight
-    }
-
-    StyledText {
-        id: album
-
-        anchors.top: title.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: Tokens.spacing.small
-
-        animate: true
-        horizontalAlignment: Text.AlignHCenter
-        text: (Players.active?.trackAlbum ?? Tr.tr("No media")) || Tr.tr("Unknown album")
-        color: Colours.palette.m3outline
-        font: Tokens.font.body.small
-
-        width: parent.implicitWidth - Tokens.padding.extraLargeIncreased
-        elide: Text.ElideRight
-    }
-
-    StyledText {
-        id: artist
-
-        anchors.top: album.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: Tokens.spacing.small
-
-        animate: true
-        horizontalAlignment: Text.AlignHCenter
-        text: (Players.active?.trackArtist ?? Tr.tr("No media")) || Tr.tr("Unknown artist")
-        color: Colours.palette.m3secondary
-
-        width: parent.implicitWidth - Tokens.padding.extraLargeIncreased
-        elide: Text.ElideRight
-    }
-
-    ButtonRow {
-        id: controls
-
-        anchors.top: artist.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.topMargin: Tokens.spacing.medium
         anchors.margins: Tokens.padding.large
+        spacing: Tokens.spacing.small
 
-        spacing: Tokens.spacing.extraSmall
-
-        IconButton {
-            type: IconButton.Tonal
-            icon: "skip_previous"
-            isRound: true
-            shapeMorph: true
-            disabled: !Players.active?.canGoPrevious
-            onClicked: Players.active?.previous()
+        CoverArt {
+            Layout.fillWidth: true
+            Layout.preferredHeight: width
+            cornerRadius: Tokens.rounding.small
         }
 
-        IconButton {
-            fillWidth: true
-            icon: Players.active?.isPlaying ? "pause" : "play_arrow"
-            isRound: true
-            shapeMorph: true
-            checked: Players.active?.isPlaying ?? false
-            disabled: !Players.active?.canTogglePlaying
-            onClicked: Players.active?.togglePlaying()
+        StyledText {
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.small
+
+            animate: true
+            horizontalAlignment: Text.AlignHCenter
+            text: (Players.active?.trackTitle ?? Tr.tr("No media")) || Tr.tr("Unknown title")
+            color: Colours.palette.m3onSurface
+            font: Tokens.font.title.small
+            elide: Text.ElideRight
         }
 
-        IconButton {
-            type: IconButton.Tonal
-            icon: "skip_next"
-            isRound: true
-            shapeMorph: true
-            disabled: !Players.active?.canGoNext
-            onClicked: Players.active?.next()
+        StyledText {
+            Layout.fillWidth: true
+
+            animate: true
+            horizontalAlignment: Text.AlignHCenter
+            text: (Players.active?.trackAlbum ?? Tr.tr("No media")) || Tr.tr("Unknown album")
+            color: Colours.palette.m3outline
+            font: Tokens.font.body.small
+            elide: Text.ElideRight
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+
+            animate: true
+            horizontalAlignment: Text.AlignHCenter
+            text: (Players.active?.trackArtist ?? Tr.tr("No media")) || Tr.tr("Unknown artist")
+            color: Colours.palette.m3secondary
+            elide: Text.ElideRight
+        }
+
+        StyledRect {
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.small
+            Layout.preferredHeight: 4
+
+            radius: Tokens.rounding.full
+            color: Colours.palette.m3surfaceContainerHighest
+
+            StyledRect {
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+
+                implicitWidth: parent.width * root.playerProgress
+                radius: Tokens.rounding.full
+                color: Colours.palette.m3onSurface
+            }
+        }
+
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            spacing: Tokens.spacing.large
+
+            IconButton {
+                type: IconButton.Text
+                icon: "skip_previous"
+                font: Tokens.font.icon.large
+                inactiveOnColour: Colours.palette.m3onSurface
+                disabled: !Players.active?.canGoPrevious
+                onClicked: Players.active?.previous()
+            }
+
+            IconButton {
+                type: IconButton.Text
+                icon: Players.active?.isPlaying ? "pause" : "play_arrow"
+                font: Tokens.font.icon.extraLarge
+                inactiveOnColour: Colours.palette.m3onSurface
+                disabled: !Players.active?.canTogglePlaying
+                onClicked: Players.active?.togglePlaying()
+            }
+
+            IconButton {
+                type: IconButton.Text
+                icon: "skip_next"
+                font: Tokens.font.icon.large
+                inactiveOnColour: Colours.palette.m3onSurface
+                disabled: !Players.active?.canGoNext
+                onClicked: Players.active?.next()
+            }
         }
     }
 }
