@@ -13,3 +13,20 @@ abbr -a ff fastfetch
 function fish_greeting
     fastfetch
 end
+
+# zoxide: Caelestia's config.fish inits it as `cd` only (`--cmd cd`), so `z`/`zi` didn't exist. Add them on top.
+if functions -q __zoxide_z
+    function z --wraps=__zoxide_z --description 'zoxide jump'
+        __zoxide_z $argv
+    end
+    function zi --wraps=__zoxide_zi --description 'zoxide interactive jump'
+        __zoxide_zi $argv
+    end
+end
+
+# Colour in the terminal: under the monochrome scheme (theme-mode) Caelestia's sequences.txt (cat'ed just before
+# this file) sets ANSI colours 0-15 to greys, so fish highlighting/starship/ls all went monochrome. Reset just the
+# 16-colour palette (OSC 104) back to the terminal's own (kitty: matugen-colors.conf) and keep the grey bg/fg.
+if string match -q '*"variant": "monochrome"*' < ~/.local/state/caelestia/scheme.json 2>/dev/null
+    printf '\e]104\e\\'
+end
