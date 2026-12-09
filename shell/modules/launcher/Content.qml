@@ -76,6 +76,8 @@ Item {
         // not from the drawer's delegates (they only update on the next frame, so currentItem can still be the old row).
         // The engine's own selection is the row: it resets to 0 for a new query and follows the item through republishes.
         function spotlightRow(): var {
+            // A Down right before Enter: tell the engine about it first (no-op unless the list shows Spotlight rows)
+            list.currentList?.reportMove?.();
             Spotlight.flush();
             return Spotlight.items[Spotlight.selected];
         }
