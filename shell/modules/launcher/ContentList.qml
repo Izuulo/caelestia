@@ -78,7 +78,7 @@ Item {
             // Izuulo/caelestia: the download window rises to most of the screen (the drawer's size Behaviors animate it)
             PropertyChanges {
                 root.implicitWidth: Math.min((root.screen?.width ?? 1600) * 0.7, 1400)
-                root.implicitHeight: Math.round((root.screen?.height ?? 900) * 0.8)
+                root.implicitHeight: Math.min(root.maxHeight, Math.round((root.screen?.height ?? 900) * 0.8))
                 downloadLoader.active: true
             }
         }

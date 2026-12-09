@@ -18,6 +18,11 @@ Item {
 
     required property var screenState
 
+    onSourceChanged: {
+        grid.currentIndex = 0;
+        grid.positionViewAtBeginning();
+    }
+
     property string source: "wallhaven" // "wallhaven" (Stills) | "workshop" (Animated)
     readonly property bool wallhaven: source === "wallhaven"
     readonly property var entries: wallhaven ? WallMeta.wallhavenEntries : WallMeta.workshopEntries

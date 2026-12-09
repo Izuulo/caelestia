@@ -43,6 +43,7 @@ Item {
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
             source: root.modelData.path
+            sourceSize.width: thumb.width * 2
         }
 
         // ✓ in the folder, ↓ not yet, hourglass while it comes, ! failed (click Download to retry)

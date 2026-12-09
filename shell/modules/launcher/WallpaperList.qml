@@ -60,7 +60,7 @@ PathView {
     Component.onDestruction: Wallpapers.stopPreview()
 
     onCurrentItemChanged: {
-        if (currentItem && !(currentItem as WallpaperItem).remote)
+        if (currentItem)
             Wallpapers.preview((currentItem as WallpaperItem).modelData.path);
     }
 
