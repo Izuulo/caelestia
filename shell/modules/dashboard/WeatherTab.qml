@@ -6,274 +6,117 @@ import qs.components
 import qs.services
 import qs.utils
 
+// Our look, small: today's weather with its three facts stacked beside it, then five days.
 Item {
     id: root
 
-    readonly property var today: Weather.forecast && Weather.forecast.length > 0 ? Weather.forecast[0] : null
-
-    implicitWidth: layout.implicitWidth > 800 ? layout.implicitWidth : 840
-    implicitHeight: layout.implicitHeight
+    implicitWidth: 440
+    implicitHeight: layout.implicitHeight + Tokens.padding.extraLarge * 2
     Component.onCompleted: Weather.reload()
 
     ColumnLayout {
         id: layout
 
         anchors.fill: parent
-        spacing: Tokens.spacing.medium
+        anchors.margins: Tokens.padding.extraLarge
+        spacing: Tokens.spacing.extraLarge
 
+        // Now
         RowLayout {
-            Layout.leftMargin: Tokens.padding.large
-            Layout.rightMargin: Tokens.padding.large
-            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignHCenter
+            spacing: Tokens.spacing.extraLarge
 
-            Column {
-                spacing: Tokens.spacing.extraSmall
+            MaterialIcon {
+                Layout.alignment: Qt.AlignVCenter
+                text: Weather.icon
+                fontStyle: Tokens.font.icon.builders.extraLarge.scale(2.5).build()
+                color: Colours.palette.m3onSurface
+                animate: true
+            }
+
+            ColumnLayout {
+                Layout.alignment: Qt.AlignVCenter
+                spacing: -Tokens.spacing.small
 
                 StyledText {
-                    text: Weather.city || Tr.tr("Loading...")
-                    font: Tokens.font.body.builders.large.size(28).weight(Font.DemiBold).build()
+                    text: Weather.temp
+                    font: Tokens.font.body.builders.large.size(28 * 1.75).weight(Font.Medium).build()
                     color: Colours.palette.m3onSurface
                 }
 
                 StyledText {
-                    text: new Date().toLocaleDateString(Qt.locale(), "dddd, MMMM d")
-                    font: Tokens.font.body.small
+                    Layout.leftMargin: Tokens.padding.extraSmall
+                    text: Weather.description
+                    font: Tokens.font.body.medium
                     color: Colours.palette.m3onSurfaceVariant
                 }
             }
 
-            Item {
-                Layout.fillWidth: true
-            }
+            ColumnLayout {
+                Layout.alignment: Qt.AlignVCenter
+                spacing: Tokens.spacing.small
 
-            Row {
-                spacing: Tokens.spacing.largeIncreased
-
-                WeatherStat {
-                    icon: "wb_twilight"
-                    label: Tr.tr("Sunrise")
-                    value: Weather.sunrise
-                    colour: Colours.palette.m3tertiary
+                WeatherFact {
+                    icon: "air"
+                    info: Weather.windSpeed ? Tr.tr("%1 km/h").arg(Weather.windSpeed) : "--"
                 }
-
-                WeatherStat {
-                    icon: "bedtime"
-                    label: Tr.tr("Sunset")
-                    value: Weather.sunset
-                    colour: Colours.palette.m3tertiary
+                WeatherFact {
+                    icon: "thermostat"
+                    info: Weather.feelsLike
+                }
+                WeatherFact {
+                    icon: "water_drop"
+                    info: Strings.percent(Weather.humidity)
                 }
             }
         }
 
-        StyledRect {
-            Layout.fillWidth: true
-            implicitHeight: bigInfoRow.implicitHeight + Tokens.padding.small
-
-            radius: Tokens.rounding.medium
-            color: "transparent"
-
-            RowLayout {
-                id: bigInfoRow
-
-                anchors.centerIn: parent
-                spacing: Tokens.spacing.largeIncreased
-
-                MaterialIcon {
-                    Layout.alignment: Qt.AlignVCenter
-                    text: Weather.icon
-                    fontStyle: Tokens.font.icon.builders.extraLarge.scale(3).build()
-                    color: Colours.palette.m3secondary
-                    animate: true
-                }
-
-                ColumnLayout {
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: -Tokens.spacing.small
-
-                    StyledText {
-                        text: Weather.temp
-                        font: Tokens.font.body.builders.large.size(28 * 2).weight(Font.Medium).build()
-                        color: Colours.palette.m3primary
-                    }
-
-                    StyledText {
-                        Layout.leftMargin: Tokens.padding.extraSmall
-                        text: Weather.description
-                        font: Tokens.font.body.medium
-                        color: Colours.palette.m3onSurfaceVariant
-                    }
-                }
-            }
-        }
-
+        // Five days
         RowLayout {
             Layout.fillWidth: true
-            spacing: Tokens.spacing.medium
-
-            DetailCard {
-                icon: "water_drop"
-                label: Tr.tr("Humidity")
-                value: Strings.percent(Weather.humidity)
-                colour: Colours.palette.m3secondary
-            }
-            DetailCard {
-                icon: "thermostat"
-                label: Tr.trCtx("Feels like", "apparent temperature")
-                value: Weather.feelsLike
-                colour: Colours.palette.m3primary
-            }
-            DetailCard {
-                icon: "air"
-                label: Tr.tr("Wind")
-                value: Weather.windSpeed ? Tr.tr("%1 km/h").arg(Weather.windSpeed) : "--"
-                colour: Colours.palette.m3tertiary
-            }
-        }
-
-        StyledText {
-            Layout.topMargin: Tokens.spacing.medium
-            Layout.leftMargin: Tokens.padding.medium
-            visible: forecastRepeater.count > 0
-            text: Tr.tr("7-day forecast")
-            font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
-            color: Colours.palette.m3onSurface
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Tokens.spacing.medium
+            spacing: Tokens.spacing.small
 
             Repeater {
-                id: forecastRepeater
+                model: (Weather.forecast ?? []).slice(0, 5)
 
-                model: Weather.forecast
-
-                StyledRect {
-                    id: forecastItem
+                ColumnLayout {
+                    id: day
 
                     required property int index
                     required property var modelData
 
                     Layout.fillWidth: true
-                    implicitHeight: forecastItemColumn.implicitHeight + Tokens.padding.medium * 2
+                    spacing: Tokens.spacing.extraSmall
 
-                    radius: Tokens.rounding.medium
-                    color: "transparent"
+                    StyledText {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: day.index === 0 ? Tr.trCtx("Today", "forecast column") : new Date(day.modelData.date).toLocaleDateString(Qt.locale(), "ddd")
+                        font: Tokens.font.body.small
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
 
-                    ColumnLayout {
-                        id: forecastItemColumn
+                    MaterialIcon {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: day.modelData.icon
+                        fontStyle: Tokens.font.icon.large
+                        color: Colours.palette.m3onSurface
+                    }
 
-                        anchors.centerIn: parent
-                        spacing: Tokens.spacing.small
+                    StyledText {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: Weather.formatTemp(day.modelData.maxTempC, true)
+                        font: Tokens.font.body.builders.small.weight(Font.DemiBold).build()
+                        color: Colours.palette.m3onSurface
+                    }
 
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: forecastItem.index === 0 ? Tr.trCtx("Today", "forecast column") : new Date(forecastItem.modelData.date).toLocaleDateString(Qt.locale(), "ddd")
-                            font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
-                            color: Colours.palette.m3primary
-                        }
-
-                        StyledText {
-                            Layout.topMargin: -Tokens.spacing.extraSmall
-                            Layout.alignment: Qt.AlignHCenter
-                            text: new Date(forecastItem.modelData.date).toLocaleDateString(Qt.locale(), "MMM d")
-                            font: Tokens.font.body.small
-                            opacity: 0.7
-                            color: Colours.palette.m3onSurfaceVariant
-                        }
-
-                        MaterialIcon {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: forecastItem.modelData.icon
-                            fontStyle: Tokens.font.icon.extraLarge
-                            color: Colours.palette.m3secondary
-                        }
-
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: {
-                                const min = Weather.formatTemp(forecastItem.modelData.minTempC, true);
-                                const max = Weather.formatTemp(forecastItem.modelData.maxTempC, true);
-                                return Tr.trCtx("%1 / %2", "min/max temperature").arg(min).arg(max);
-                            }
-                            font: Tokens.font.body.builders.small.weight(Font.DemiBold).build()
-                            color: Colours.palette.m3tertiary
-                        }
+                    StyledText {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: Weather.formatTemp(day.modelData.minTempC, true)
+                        font: Tokens.font.body.small
+                        color: Colours.palette.m3onSurfaceVariant
+                        opacity: 0.7
                     }
                 }
-            }
-        }
-    }
-
-    component DetailCard: StyledRect {
-        id: detailRoot
-
-        property string icon
-        property string label
-        property string value
-        property color colour
-
-        Layout.fillWidth: true
-        Layout.preferredHeight: 60
-        radius: Tokens.rounding.medium
-        color: "transparent"
-
-        Row {
-            anchors.centerIn: parent
-            spacing: Tokens.spacing.medium
-
-            MaterialIcon {
-                text: detailRoot.icon
-                color: detailRoot.colour
-                fontStyle: Tokens.font.icon.large
-                anchors.verticalCenter: parent.verticalCenter
-            }
-
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 0
-
-                StyledText {
-                    text: detailRoot.label
-                    font: Tokens.font.body.small
-                    opacity: 0.7
-                    horizontalAlignment: Text.AlignLeft
-                }
-                StyledText {
-                    text: detailRoot.value
-                    font: Tokens.font.body.builders.small.weight(Font.DemiBold).build()
-                    horizontalAlignment: Text.AlignLeft
-                }
-            }
-        }
-    }
-
-    component WeatherStat: Row {
-        id: weatherStat
-
-        property string icon
-        property string label
-        property string value
-        property color colour
-
-        spacing: Tokens.spacing.small
-
-        MaterialIcon {
-            text: weatherStat.icon
-            fontStyle: Tokens.font.icon.extraLarge
-            color: weatherStat.colour
-        }
-
-        Column {
-            StyledText {
-                text: weatherStat.label
-                font: Tokens.font.body.small
-                color: Colours.palette.m3onSurfaceVariant
-            }
-            StyledText {
-                text: weatherStat.value
-                font: Tokens.font.body.builders.small.weight(Font.DemiBold).build()
-                color: Colours.palette.m3onSurface
             }
         }
     }

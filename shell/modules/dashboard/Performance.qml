@@ -6,19 +6,20 @@ import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Services
 import qs.components
+import qs.utils
 import qs.services
 
 Item {
     id: root
 
-    implicitWidth: placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : content.implicitWidth
-    implicitHeight: placeholder.active ? placeholder.implicitHeight + Tokens.padding.extraLarge * 2 : content.implicitHeight
+    implicitWidth: placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : content.implicitWidth + Tokens.padding.extraLarge * 2
+    implicitHeight: placeholder.active ? placeholder.implicitHeight + Tokens.padding.extraLarge * 2 : content.implicitHeight + Tokens.padding.extraLarge * 2
 
     Loader {
         id: placeholder
 
         anchors.centerIn: parent
-        active: !Config.dashboard.performance.showCpu && !(Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None) && !Config.dashboard.performance.showMemory && !Config.dashboard.performance.showStorage && !Config.dashboard.performance.showNetwork && !(UPower.displayDevice.isLaptopBattery && Config.dashboard.performance.showBattery)
+        active: !Config.dashboard.performance.showCpu && !(Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None) && !Config.dashboard.performance.showMemory && !Config.dashboard.performance.showStorage && !(UPower.displayDevice.isLaptopBattery && Config.dashboard.performance.showBattery)
         asynchronous: true
 
         sourceComponent: ColumnLayout {
@@ -48,100 +49,82 @@ Item {
         }
     }
 
+    // Our look: one row of usage circles, nothing else. Percentage first, then the name, then a quiet detail line.
     RowLayout {
         id: content
 
-        anchors.left: parent.left
-        anchors.right: parent.right
-        spacing: Tokens.spacing.medium
+        anchors.centerIn: parent
+        spacing: Tokens.spacing.extraLarge
         visible: !placeholder.active
 
-        ColumnLayout {
-            id: mainColumn
+        Loader {
+            active: Config.dashboard.performance.showCpu
+            visible: active
+            sourceComponent: Gauge {
+                icon: "memory"
+                label: Tr.tr("CPU")
+                value: Cpu.percentage
+                detail: Units.formatSensorTemp(Cpu.temperature)
 
-            Layout.fillWidth: true
-            spacing: Tokens.spacing.medium
-
-            RowLayout {
-                spacing: Tokens.spacing.medium
-                visible: cpuCard.active || gpuCard.active
-
-                WrappedLoader {
-                    id: cpuCard
-
-                    active: Config.dashboard.performance.showCpu
-
-                    sourceComponent: HeroCard {
-                        icon: "memory"
-                        label: Tr.tr("CPU")
-                        subLabel: Cpu.name
-                        usage: Cpu.percentage
-                        temperature: Cpu.temperature
-                        accent: Colours.palette.m3primary
-
-                        ServiceRef {
-                            service: Cpu
-                        }
-                    }
-                }
-
-                WrappedLoader {
-                    id: gpuCard
-
-                    active: Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None
-
-                    sourceComponent: HeroCard {
-                        icon: "desktop_windows"
-                        label: Tr.tr("GPU")
-                        subLabel: Gpu.name || (Gpu.detecting ? Tr.tr("Detecting GPU...") : Tr.trCtx("None", "GPU name"))
-                        usage: Gpu.percentage
-                        temperature: Gpu.temperature
-                        accent: Colours.palette.m3secondary
-
-                        ServiceRef {
-                            service: Gpu
-                        }
-                    }
-                }
-            }
-
-            RowLayout {
-                spacing: Tokens.spacing.medium
-                visible: storageCard.active || networkCard.active || memoryCard.active
-
-                WrappedLoader {
-                    id: storageCard
-
-                    active: Config.dashboard.performance.showStorage
-                    sourceComponent: StorageCard {}
-                }
-
-                WrappedLoader {
-                    id: networkCard
-
-                    active: Config.dashboard.performance.showNetwork
-                    sourceComponent: NetworkCard {}
-                }
-
-                WrappedLoader {
-                    id: memoryCard
-
-                    active: Config.dashboard.performance.showMemory
-                    sourceComponent: MemoryCard {}
+                ServiceRef {
+                    service: Cpu
                 }
             }
         }
 
-        WrappedLoader {
-            Layout.fillWidth: false
+        Loader {
+            active: Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None
+            visible: active
+            sourceComponent: Gauge {
+                icon: "desktop_windows"
+                label: Tr.tr("GPU")
+                value: Gpu.percentage
+                detail: Units.formatSensorTemp(Gpu.temperature)
+
+                ServiceRef {
+                    service: Gpu
+                }
+            }
+        }
+
+        Loader {
+            active: Config.dashboard.performance.showMemory
+            visible: active
+            sourceComponent: Gauge {
+                icon: "memory_alt"
+                label: Tr.tr("Memory")
+                value: Memory.percentage
+                detail: Units.formatKibUsage(Memory.used, Memory.total)
+
+                ServiceRef {
+                    service: Memory
+                }
+            }
+        }
+
+        Loader {
+            active: Config.dashboard.performance.showStorage
+            visible: active
+            sourceComponent: Gauge {
+                icon: "hard_disk"
+                label: Tr.tr("Storage")
+                value: Storage.percentage
+                detail: Storage.primaryDisk ? Units.formatKibUsage(Storage.primaryDisk.used, Storage.primaryDisk.total) : Tr.tr("No disks detected")
+
+                ServiceRef {
+                    service: Storage
+                }
+            }
+        }
+
+        Loader {
             active: UPower.displayDevice.isLaptopBattery && Config.dashboard.performance.showBattery
-            sourceComponent: BatteryTank {}
+            visible: active
+            sourceComponent: Gauge {
+                icon: "battery_full"
+                label: Tr.tr("Battery")
+                value: UPower.displayDevice.percentage
+            }
         }
-    }
-
-    component WrappedLoader: Loader {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        visible: active
     }
 }
