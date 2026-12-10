@@ -7,6 +7,8 @@ set -l yfish (path resolve (path dirname (path resolve (status filename)))/../..
 if test -d "$yfish"
     test -f $yfish/functions/fastfetch.fish; and source $yfish/functions/fastfetch.fish
     test -f $yfish/conf.d/fastfetch-art.fish; and source $yfish/conf.d/fastfetch-art.fish
+    # Tab completions of yomichi's own tools (`tm`): Caelestia's ~/.config/fish isn't ours, so add the folder to the path
+    test -d $yfish/completions; and not contains $yfish/completions $fish_complete_path; and set -a fish_complete_path $yfish/completions
 end
 abbr -a ff fastfetch
 
