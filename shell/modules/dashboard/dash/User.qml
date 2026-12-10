@@ -31,8 +31,7 @@ Item {
 
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.left: logoShape.right
-        anchors.leftMargin: -(Tokens.padding.largeIncreased + Tokens.padding.extraLarge) / 2
+        anchors.left: parent.left
         implicitWidth: height
 
         MaterialShape {
@@ -50,7 +49,7 @@ Item {
 
                 containmentMask: QtObject {
                     function contains(pt: point): bool {
-                        return shape.contains(pt) && !logoShape.contains(mouse.mapToItem(logoShape, pt));
+                        return shape.contains(pt);
                     }
                 }
 
@@ -132,48 +131,6 @@ Item {
         }
     }
 
-    StyledRect {
-        id: logoShape
-
-        x: Tokens.padding.extraSmall
-        implicitWidth: Tokens.sizes.dashboard.logoSize + Tokens.padding.small * 2
-        implicitHeight: implicitWidth
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3primaryContainer
-
-        Behavior on color {
-            CAnim {}
-        }
-
-        Loader {
-            anchors.centerIn: parent
-            sourceComponent: SysInfo.isDefaultLogo ? caelestiaLogo : osLogo
-        }
-    }
-
-    Component {
-        id: osLogo
-
-        ColouredIcon {
-            id: icon
-
-            source: SysInfo.osLogo
-            implicitSize: Tokens.sizes.dashboard.logoSize
-            colour: Colours.palette.m3onPrimaryContainer
-        }
-    }
-
-    Component {
-        id: caelestiaLogo
-
-        Logo {
-            implicitWidth: Tokens.sizes.dashboard.logoSize
-            implicitHeight: Tokens.sizes.dashboard.logoSize
-            topColour: Colours.palette.m3primary
-            bottomColour: Colours.palette.m3onPrimaryContainer
-        }
-    }
-
     // Our look: the name sits beside the pfp where the uptime counter used to be.
     StyledText {
         anchors.left: pfpContainer.right
@@ -186,46 +143,5 @@ Item {
         font: Tokens.font.title.medium
         width: Tokens.sizes.dashboard.userWidth - x - Tokens.padding.extraLarge
         elide: Text.ElideRight
-    }
-
-    StyledRect {
-        id: wmContainer
-
-        anchors.left: pfpContainer.right
-        anchors.leftMargin: Tokens.spacing.small
-        y: Tokens.padding.extraSmall
-
-        radius: Tokens.rounding.medium
-        color: Colours.palette.m3secondaryContainer
-        implicitWidth: wmLabel.implicitWidth + Tokens.padding.medium * 2
-        implicitHeight: wmLabel.implicitHeight + Tokens.padding.small * 2
-
-        Row {
-            id: wmLabel
-
-            anchors.centerIn: parent
-            spacing: Tokens.spacing.extraSmall
-
-            MaterialIcon {
-                id: wmIcon
-
-                anchors.verticalCenter: parent.verticalCenter
-                text: "select_window"
-                color: Colours.palette.m3onSecondaryContainer
-                fontStyle: wmText.font
-            }
-
-            StyledText {
-                id: wmText
-
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.1)
-                text: SysInfo.wm + "..."
-                color: Colours.palette.m3onSecondaryContainer
-                font: Tokens.font.body.builders.small.vaxis("slnt", -4).build()
-                width: Math.min(implicitWidth, Tokens.sizes.dashboard.userWidth - wmContainer.x - Tokens.padding.medium * 2 - wmIcon.implicitWidth - wmLabel.spacing - Tokens.padding.extraLarge)
-                elide: Text.ElideRight
-            }
-        }
     }
 }
