@@ -57,6 +57,76 @@ Item {
         }
     ]
     readonly property var cats: [Tr.tr("General"), Tr.tr("Anime"), Tr.tr("People")]
+    // Wallhaven advanced filters (the second row): purity bits are sfw / sketchy / nsfw
+    property bool advanced: false
+    readonly property var ratingNames: [Tr.tr("Everyone"), Tr.tr("Questionable"), Tr.tr("Mature")]
+    readonly property var periods: [
+        {
+            d: 1,
+            label: Tr.tr("1d")
+        },
+        {
+            d: 7,
+            label: Tr.tr("1w")
+        },
+        {
+            d: 30,
+            label: Tr.tr("1M")
+        },
+        {
+            d: 90,
+            label: Tr.tr("3M")
+        },
+        {
+            d: 365,
+            label: Tr.tr("1y")
+        }
+    ]
+    readonly property var purities: [Tr.tr("SFW"), Tr.tr("Sketchy"), Tr.tr("NSFW")]
+    readonly property var atleasts: [
+        {
+            v: "",
+            label: Tr.tr("Any")
+        },
+        {
+            v: "1920x1080",
+            label: "1080p"
+        },
+        {
+            v: "2560x1440",
+            label: "1440p"
+        },
+        {
+            v: "3840x2160",
+            label: "4K"
+        }
+    ]
+    readonly property var ratioList: [
+        {
+            v: "",
+            label: Tr.tr("Any")
+        },
+        {
+            v: "16x9",
+            label: "16:9"
+        },
+        {
+            v: "16x10",
+            label: "16:10"
+        },
+        {
+            v: "21x9",
+            label: "21:9"
+        },
+        {
+            v: "32x9",
+            label: "32:9"
+        },
+        {
+            v: "4x3",
+            label: "4:3"
+        }
+    ]
     readonly property var wsSorts: [
         {
             id: "trend",
@@ -76,6 +146,23 @@ Item {
         }
     ]
 
+    // Izuulo/caelestia: a Wallhaven picture smaller than one of the monitors asks before it downloads.
+    // null = no question open, else { apply: bool, text: string }.
+    property var lowRes: null
+
+    // native pixels, not logical: a scaled 4K monitor still wants a 4K picture
+    function shortMonitors(entry): list<string> {
+        const m = /(\d+)\s*[x×]\s*(\d+)/i.exec(entry?.resolution ?? "");
+        if (!m)
+            return [];
+        const w = parseInt(m[1]), h = parseInt(m[2]);
+        return Quickshell.screens.map(s => ({
+                    name: s.name,
+                    w: Math.round(s.width * s.devicePixelRatio),
+                    h: Math.round(s.height * s.devicePixelRatio)
+                })).filter(o => w < o.w || h < o.h).map(o => `${o.name} (${o.w}×${o.h})`);
+    }
+
     signal closeRequested
 
     onSourceChanged: {
@@ -90,13 +177,26 @@ Item {
             Workshop.loadMore();
     }
 
-    // ↵ = download + apply (closes the drawer, the wallpaper changes once it is here), shift ↵ = download only
+    // ↵ = download + apply (the wallpaper changes once it is here), shift ↵ = download only
     function download(andApply: bool): void {
-        if (!picked)
+        if (!picked || lowRes)
             return;
+        if (wallhaven && pickedState !== "local") {
+            const short = shortMonitors(picked);
+            if (short.length) {
+                lowRes = {
+                    apply: andApply,
+                    text: Tr.tr("This one is %1, smaller than %2. It will look soft or stretched there.").arg(picked.resolution.replace(/x/i, "×")).arg(short.join(Tr.tr(" and ")))
+                };
+                return;
+            }
+        }
+        startDownload(andApply);
+    }
+
+    function startDownload(andApply: bool): void {
         if (andApply) {
-            WallMeta.apply(picked);
-            screenState.launcher = false;
+            WallMeta.apply(picked); // the window stays open: the thumbnail shows the progress, the wallpaper changes once it is here
         } else {
             WallMeta.download(picked);
         }
@@ -132,7 +232,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: Tokens.padding.large
-        implicitHeight: bar.implicitHeight + filters.implicitHeight + Tokens.spacing.medium
+        implicitHeight: bar.implicitHeight + filters.implicitHeight + Tokens.spacing.medium + (adv.visible ? adv.implicitHeight + Tokens.spacing.medium : advWs.visible ? advWs.implicitHeight + Tokens.spacing.medium : 0)
         height: implicitHeight
 
         Item {
@@ -171,7 +271,7 @@ Item {
 
                 FilterChip {
                     on: !root.wallhaven
-                    label: Tr.tr("Animated")
+                    label: Tr.tr("Steam")
                     icon: "animation"
                     onClicked: root.source = "workshop"
                 }
@@ -201,7 +301,12 @@ Item {
                     else
                         event.accepted = false;
                 }
-                Keys.onEscapePressed: root.closeRequested()
+                Keys.onEscapePressed: {
+                    if (root.lowRes)
+                        root.lowRes = null;
+                    else
+                        root.closeRequested();
+                }
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                         if (!event.isAutoRepeat)
@@ -262,6 +367,18 @@ Item {
                 }
             }
 
+            Item {
+                implicitWidth: Tokens.spacing.medium
+                implicitHeight: 1
+            }
+
+            FilterChip {
+                on: root.advanced
+                label: Tr.tr("Advanced")
+                icon: "tune"
+                onClicked: root.advanced = !root.advanced
+            }
+
             // Workshop: Scenes / Videos, one of them stays on
             FilterChip {
                 visible: !root.wallhaven
@@ -277,6 +394,152 @@ Item {
                 label: Tr.tr("Videos")
                 onClicked: if (Workshop.scenes || !on)
                     Workshop.videos = !on
+            }
+        }
+
+        // advanced Wallhaven filters: purity (nsfw needs the API key), minimum resolution, ratio
+        Row {
+            id: adv
+
+            visible: root.wallhaven && root.advanced
+            anchors.top: filters.bottom
+            anchors.topMargin: Tokens.spacing.medium
+            anchors.left: parent.left
+            spacing: Tokens.spacing.small
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Tr.tr("Show")
+                font: Tokens.font.label.small
+                color: Colours.palette.m3outline
+            }
+
+            Repeater {
+                model: root.purities
+
+                FilterChip {
+                    required property string modelData
+                    required property int index
+
+                    on: Wallhaven.purity[index] === "1"
+                    label: modelData
+                    onClicked: {
+                        const c = Wallhaven.purity.split("");
+                        c[index] = c[index] === "1" ? "0" : "1";
+                        if (c.includes("1"))
+                            Wallhaven.purity = c.join("");
+                    }
+                }
+            }
+
+            Item {
+                implicitWidth: Tokens.spacing.medium
+                implicitHeight: 1
+            }
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Tr.tr("At least")
+                font: Tokens.font.label.small
+                color: Colours.palette.m3outline
+            }
+
+            Repeater {
+                model: root.atleasts
+
+                FilterChip {
+                    required property var modelData
+
+                    on: Wallhaven.atleast === modelData.v
+                    label: modelData.label
+                    onClicked: Wallhaven.atleast = modelData.v
+                }
+            }
+
+            Item {
+                implicitWidth: Tokens.spacing.medium
+                implicitHeight: 1
+            }
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Tr.tr("Ratio")
+                font: Tokens.font.label.small
+                color: Colours.palette.m3outline
+            }
+
+            Repeater {
+                model: root.ratioList
+
+                FilterChip {
+                    required property var modelData
+
+                    on: Wallhaven.ratios === modelData.v
+                    label: modelData.label
+                    onClicked: Wallhaven.ratios = modelData.v
+                }
+            }
+        }
+
+        // advanced Workshop filters: age rating, and how far back "Trending" looks
+        Row {
+            id: advWs
+
+            visible: !root.wallhaven && root.advanced
+            anchors.top: filters.bottom
+            anchors.topMargin: Tokens.spacing.medium
+            anchors.left: parent.left
+            spacing: Tokens.spacing.small
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Tr.tr("Show")
+                font: Tokens.font.label.small
+                color: Colours.palette.m3outline
+            }
+
+            Repeater {
+                model: root.ratingNames
+
+                FilterChip {
+                    required property string modelData
+                    required property int index
+
+                    on: Workshop.ratings[index] === "1"
+                    label: modelData
+                    onClicked: {
+                        const c = Workshop.ratings.split("");
+                        c[index] = c[index] === "1" ? "0" : "1";
+                        if (c.includes("1"))
+                            Workshop.ratings = c.join("");
+                    }
+                }
+            }
+
+            Item {
+                visible: Workshop.sorting === "trend"
+                implicitWidth: Tokens.spacing.medium
+                implicitHeight: 1
+            }
+
+            StyledText {
+                visible: Workshop.sorting === "trend"
+                anchors.verticalCenter: parent.verticalCenter
+                text: Tr.tr("Trending over")
+                font: Tokens.font.label.small
+                color: Colours.palette.m3outline
+            }
+
+            Repeater {
+                model: Workshop.sorting === "trend" ? root.periods : []
+
+                FilterChip {
+                    required property var modelData
+
+                    on: Workshop.days === modelData.d
+                    label: modelData.label
+                    onClicked: Workshop.days = modelData.d
+                }
             }
         }
     }
@@ -399,6 +662,99 @@ Item {
                 type: TextButton.Filled
                 disabled: !root.picked
                 onClicked: root.download(true)
+            }
+        }
+    }
+    // the low-resolution question: dims the window, Esc or a click outside goes back
+    Item {
+        anchors.fill: parent
+        z: 10
+        opacity: root.lowRes ? 1 : 0
+        visible: opacity > 0.01
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.alpha("black", 0.5)
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: root.lowRes = null
+            onWheel: wheel => wheel.accepted = true
+        }
+
+        StyledRect {
+            anchors.centerIn: parent
+            implicitWidth: Math.min(parent.width - Tokens.padding.large * 2, 440)
+            implicitHeight: question.implicitHeight + Tokens.padding.large * 2
+            radius: Tokens.rounding.large
+            color: Colours.palette.m3surfaceContainerHigh
+
+            MouseArea {
+                anchors.fill: parent // a click on the card isn't a click outside it
+            }
+
+            Column {
+                id: question
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: Tokens.padding.large
+                spacing: Tokens.spacing.medium
+
+                Row {
+                    spacing: Tokens.spacing.small
+
+                    MaterialIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "flag"
+                        fill: 1
+                        color: Colours.palette.m3tertiary
+                    }
+
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Tr.tr("Lower resolution than your monitor")
+                        font: Tokens.font.title.small
+                    }
+                }
+
+                StyledText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: root.lowRes?.text ?? ""
+                    color: Colours.palette.m3onSurfaceVariant
+                    font: Tokens.font.body.medium
+                }
+
+                Row {
+                    anchors.right: parent.right
+                    spacing: Tokens.spacing.small
+
+                    TextButton {
+                        text: Tr.tr("Go back")
+                        type: TextButton.Tonal
+                        onClicked: root.lowRes = null
+                    }
+
+                    TextButton {
+                        text: Tr.tr("Download anyway")
+                        type: TextButton.Filled
+                        onClicked: {
+                            const apply = root.lowRes.apply;
+                            root.lowRes = null;
+                            root.startDownload(apply);
+                        }
+                    }
+                }
             }
         }
     }

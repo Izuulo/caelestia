@@ -19,6 +19,9 @@ Searcher {
     // Izuulo/caelestia: false while WallMeta's route applies pictures (wallfx's outline starts from the old one),
     // so browsing previews only the colours.
     property bool previewPicture: true
+    // Izuulo/caelestia: scrolling the strip previews the picture only; the shell's colours (borders, accents) change
+    // when a wallpaper is applied, not on every one the strip passes.
+    property bool previewColours: false
     readonly property string current: showPreview && previewPicture ? previewPath : actualCurrent
     property string previewPath
     property string actualCurrent
@@ -81,7 +84,7 @@ done; true`]);
         previewPath = path;
         showPreview = true;
 
-        if (Colours.scheme === "dynamic")
+        if (previewColours && Colours.scheme === "dynamic")
             getPreviewColoursProc.running = true;
     }
 

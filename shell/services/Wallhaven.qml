@@ -19,6 +19,9 @@ Singleton {
     property string sorting: "toplist" // toplist / date_added / relevance
     property string categories: "111" // general, anime, people
     property int colour: -1 // yomichi bucket 0-11, 12 = grey
+    property string purity: "100" // sfw, sketchy, nsfw (nsfw needs the API key)
+    property string atleast: "" // minimum resolution, e.g. "2560x1440"; "" = any
+    property string ratios: "" // e.g. "16x9"; "" = any
     property string apiKey: Quickshell.env("WALLHAVEN_API_KEY") || skwdKey
 
     property var results: []
@@ -40,11 +43,15 @@ Singleton {
     property string skwdKey: ""
 
     function url(): string {
-        const p = [`categories=${categories}`, "purity=100", `sorting=${sorting}`, "order=desc", `page=${page}`];
+        const p = [`categories=${categories}`, `purity=${purity}`, `sorting=${sorting}`, "order=desc", `page=${page}`];
         if (query)
             p.push(`q=${encodeURIComponent(query)}`);
         if (sorting === "toplist")
-            p.push("topRange=1M");
+            p.push("topRange=1y"); // always the widest window, so the most posts show up
+        if (atleast)
+            p.push(`atleast=${atleast}`);
+        if (ratios)
+            p.push(`ratios=${ratios}`);
         if (colour >= 0 && colour < colours.length)
             p.push(`colors=${colours[colour]}`);
         if (apiKey)
@@ -121,6 +128,9 @@ Singleton {
     onSortingChanged: if (wanted) search()
     onCategoriesChanged: if (wanted) search()
     onColourChanged: if (wanted) search()
+    onPurityChanged: if (wanted) search()
+    onAtleastChanged: if (wanted) search()
+    onRatiosChanged: if (wanted) search()
     onWantedChanged: if (wanted) {
         rescan();
         search();

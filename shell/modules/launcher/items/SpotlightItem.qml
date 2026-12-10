@@ -71,7 +71,7 @@ Item {
             visible: root.iconSource === "" && !glyph.visible
             text: "search"
             color: Colours.palette.m3primary
-            font.pointSize: Tokens.font.body.medium.pointSize * 1.6
+            fontStyle: Tokens.font.icon.builders.large.scale(1.3).build()
             width: parent.height * 0.8
             horizontalAlignment: Text.AlignHCenter
 

@@ -46,8 +46,9 @@ Item {
             sourceSize.width: thumb.width * 2
         }
 
-        // ✓ in the folder, ↓ not yet, hourglass while it comes, ! failed (click Download to retry)
+        // ✓ in the folder, hourglass while it comes, ! failed (click Download to retry); nothing when not yet saved
         StyledRect {
+            visible: root.dlState !== ""
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.margins: Tokens.padding.small
@@ -60,7 +61,7 @@ Item {
                 id: badge
 
                 anchors.centerIn: parent
-                text: root.dlState === "local" ? "check_circle" : root.dlState === "downloading" ? "hourglass_top" : root.dlState === "error" ? "error" : "download"
+                text: root.dlState === "local" ? "check_circle" : root.dlState === "downloading" ? "hourglass_top" : root.dlState === "error" ? "error" : ""
                 fill: root.dlState === "local" ? 1 : 0
                 color: root.dlState === "error" ? Colours.palette.m3error : Colours.palette.m3primary
             }
@@ -89,6 +90,7 @@ Item {
     }
 
     StyledText {
+        visible: text !== ""
         anchors.top: thumb.bottom
         anchors.topMargin: Tokens.spacing.extraSmall
         anchors.left: thumb.left
