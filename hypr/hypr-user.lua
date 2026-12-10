@@ -69,6 +69,16 @@ hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd(home .. "/.local/bin/theme-mode tog
 -- ## Look
 -- kitty draws its own see-through background, so Hyprland keeps it opaque and its text stays crisp.
 hl.window_rule({ match = { class = "kitty" }, opacity = "1.0 override" })
+-- Brave tabs with video or thumbnails stay fully solid; every other tab keeps Caelestia's windowOpacity glass. Opacity is per
+-- window and Hyprland only sees the title (not the URL), so media sites are matched by name. Titles look like "(548) YouTube - Brave"
+-- (home), "<video> - YouTube - Brave", "Reddit - The heart of the internet - Brave", "<post> / X - Brave". Add a site = add a
+-- regex fragment to brave_media_sites. "override" is needed: without it the 1.0 is multiplied by the global windowOpacity rule.
+local brave_media_sites = { "YouTube", "Twitch", "Netflix", "Crunchyroll", "Disney\\+", "Prime Video", "MyAnimeList(\\.net)?", "AniList",
+                            "pixiv", "Pinterest", "Reddit", "Imgur[^-]*" }
+local brave_media_title = "^(\\(\\d+\\) )?(.+ - )?(" .. table.concat(brave_media_sites, "|") .. ")( - .+)? - Brave$"
+                          .. "|^.+ / X - Brave$"
+hl.window_rule({ name = "brave-media-opaque", match = { class = "^(brave-browser)$", title = brave_media_title }, opacity = "1.0 override" })
+hl.window_rule({ name = "pip-opaque", match = { title = "Picture(-| )in(-| )[Pp]icture" }, opacity = "1.0 override" })
 hl.env("CAELESTIA_KITTY", home .. "/.config/caelestia/kitty.conf")   -- the main kitty.conf includes it: 0.65 glass
 -- Colours follow the wallpaper: Caelestia's dynamic scheme, pastel (tonalspot), always dark (bin/caelestia-look-init;
 -- `caelestia wallpaper -N` keeps it up to date without switching to light mode on a light wallpaper).
