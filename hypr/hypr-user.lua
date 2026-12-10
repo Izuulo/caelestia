@@ -91,8 +91,8 @@ hl.window_rule({ name = "pip-opaque", match = { title = "Picture(-| )in(-| )[Pp]
 -- Tankobon (anime/manga viewer) is all video and pages: no glass at all, or the wallpaper shows through the picture.
 hl.window_rule({ name = "tankobon-opaque", match = { class = "^tankobon$" }, opacity = "1.0 override" })
 hl.env("CAELESTIA_KITTY", home .. "/.config/caelestia/kitty.conf")   -- the main kitty.conf includes it: 0.65 glass
--- Colours follow the wallpaper: Caelestia's dynamic scheme, pastel (tonalspot), always dark (bin/caelestia-look-init;
--- `caelestia wallpaper -N` keeps it up to date without switching to light mode on a light wallpaper).
+-- Colours follow the wallpaper: Caelestia's dynamic scheme, pastel (tonalspot), light or dark by the wallpaper (bin/caelestia-look-init;
+-- the shell's smart scheme flips it to light on a light wallpaper; caelestia-tankobon-sync feeds the Tankobon app).
 hl.on("hyprland.start", function()
     hl.exec_cmd(qsbin .. "/caelestia-look-init")
 end)

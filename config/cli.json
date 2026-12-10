@@ -1,5 +1,7 @@
 {
   "theme": {
-    "iconTheme": "WhiteSur-dark"
+    "iconThemeDark": "WhiteSur-dark",
+    "iconThemeLight": "WhiteSur-light",
+    "postHook": "$HOME/.config/caelestia/bin/caelestia-tankobon-sync"
   }
 }

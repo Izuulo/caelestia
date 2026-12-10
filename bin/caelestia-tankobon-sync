@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Caelestia's theme post-hook (config/cli.json theme.postHook): hand the scheme to the Tankobon app.
+
+Tankobon's "Frosted" (wallpaper) theme reads ~/.config/tankobon/wallpaper.json and retints live. Yomichi's matugen
+writes it; under Caelestia nothing did, so the app kept yomichi's last (grey) palette. This writes it from Caelestia's
+scheme: the CLI exports the colours of the *current* mode (SCHEME_COLOURS, SCHEME_MODE), so both the dark and the light
+slot get that palette. Tankobon's "Match system" then always shows the desktop's mode, and flips when smart mode does.
+Run by hand (no env): reads ~/.local/state/caelestia/scheme.json."""
+import json, os, sys, tempfile
+
+ROLES = {  # Tankobon's wallpaper.json role -> Caelestia scheme colour
+    "surface": "surface", "surface_container": "surfaceContainer", "surface_container_high": "surfaceContainerHigh",
+    "on_surface": "onSurface", "on_surface_variant": "onSurfaceVariant", "outline": "outline",
+    "primary": "primary", "error": "error",
+}
+state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+cfg = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+try:
+    colours = json.loads(os.environ["SCHEME_COLOURS"]) if os.environ.get("SCHEME_COLOURS") else \
+        json.load(open(os.path.join(state, "caelestia", "scheme.json")))["colours"]
+    palette = {role: "#" + colours[key].lstrip("#").lower() for role, key in ROLES.items()}
+except (OSError, KeyError, ValueError, AttributeError):
+    sys.exit(0)   # no scheme yet: leave the file as it is
+out = os.path.join(cfg, "tankobon", "wallpaper.json")
+if not os.path.isdir(os.path.dirname(out)):
+    sys.exit(0)   # Tankobon isn't installed
+data = json.dumps({"version": 1, "dark": palette, "light": palette}, indent=2) + "\n"
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out), prefix=".wallpaper-")
+with os.fdopen(fd, "w") as f:
+    f.write(data)
+os.chmod(tmp, 0o644)
+os.replace(tmp, out)   # replace, never edit: the app watches the folder
