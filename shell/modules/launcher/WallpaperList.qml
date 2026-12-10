@@ -50,7 +50,24 @@ PathView {
         readonly property string search: root.search.text.split(" ").slice(1).join(" ")
 
         values: WallMeta.available ? WallMeta.query(search) : Wallpapers.query(search)
-        onValuesChanged: root.currentIndex = search ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent)
+        // Izuulo/caelestia: only a new search / tab (or the first fill) recentres on the applied wallpaper. A deletion,
+        // a favourite toggle or the daemon's list arriving keeps the view where it is (PathView already shifts the
+        // index so the same wallpaper stays centred, or the next one slides in when the centred one is deleted).
+        property string lastKey: ""
+        property int lastCount: 0
+
+        onValuesChanged: {
+            const key = `${search}\u0000${WallMeta.tab}\u0000${WallMeta.available}`;
+            const keep = key === lastKey && lastCount > 0 && values.length > 0;
+            lastKey = key;
+            lastCount = values.length;
+            if (keep) {
+                if (root.currentIndex < 0 || root.currentIndex >= values.length)
+                    root.currentIndex = Math.max(0, Math.min(root.currentIndex, values.length - 1));
+                return;
+            }
+            root.currentIndex = search ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent);
+        }
     }
 
     Component.onCompleted: {

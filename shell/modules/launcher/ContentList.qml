@@ -164,6 +164,10 @@ Item {
 
         sourceComponent: WallpaperFilters {
             onDownloadRequested: root.search.text = `${GlobalConfig.launcher.actionPrefix}download `
+            onFolderRequested: {
+                Quickshell.execDetached(["xdg-open", Paths.wallsdir]);
+                root.screenState.launcher = false;
+            }
         }
     }
 

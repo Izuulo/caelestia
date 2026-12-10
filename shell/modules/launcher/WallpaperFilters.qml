@@ -29,8 +29,9 @@ Item {
     ]
 
     signal downloadRequested
+    signal folderRequested
 
-    implicitWidth: row.implicitWidth + Tokens.spacing.large + download.implicitWidth
+    implicitWidth: row.implicitWidth + Tokens.spacing.large + folder.implicitWidth + Tokens.spacing.small + download.implicitWidth
     implicitHeight: row.implicitHeight
 
     Row {
@@ -61,6 +62,18 @@ Item {
         icon: "download"
         label: Tr.tr("Get more")
         onClicked: root.downloadRequested()
+    }
+
+    // opens the wallpaper folder in the file manager
+    FilterChip {
+        id: folder
+
+        anchors.right: download.left
+        anchors.rightMargin: Tokens.spacing.small
+        anchors.verticalCenter: parent.verticalCenter
+        icon: "folder_open"
+        label: Tr.tr("Open folder")
+        onClicked: root.folderRequested()
     }
 
 }

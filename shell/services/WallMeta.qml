@@ -10,6 +10,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.utils
 
 Singleton {
     id: root
@@ -52,7 +53,8 @@ Singleton {
     readonly property var wallhavenEntries: Wallhaven.results.map(r => ({
                 path: r.thumb,
                 full: r.full,
-                relativePath: [r.resolution, r.category].filter(x => x).join(" · "),
+                relativePath: "", // no resolution / category label under the thumbnail
+                resolution: r.resolution,
                 key: r.id,
                 type: "wallhaven",
                 tags: [],
@@ -169,6 +171,43 @@ Singleton {
                 favourite: fav
             }) : e);
         metaChanged();
+    }
+
+    // Permanently deletes a wallpaper from disk (the picture, the video file, or the Workshop item's folder) and
+    // tells skwd-daemon to forget it. Not recoverable from the Trash. Remote results (Wallhaven / Workshop) can't be deleted.
+    function remove(entry: var): bool {
+        const type = entry.type ?? "static";
+        let target = "";
+        if (type === "static")
+            target = entry.path ?? "";
+        else if (type === "video")
+            target = entry.file ?? "";
+        else if (type === "we")
+            target = /^[0-9]+$/.test(entry.weId ?? "") ? `${Workshop.weDir.replace(/\/+$/, "")}/${entry.weId}` : "";
+        if (!target || target.charAt(0) !== "/" || target === "/" || delProc.running)
+            return false;
+        // a plain wallpaper must live in the wallpaper folder; nothing else is ever removed by path
+        if (type === "static" && !target.startsWith(Paths.wallsdir + "/"))
+            return false;
+        delProc.command = ["sh", "-c", `if [ "$3" = we ]; then rm -rf -- "$1"; else rm -f -- "$1"; fi
+skwd wall delete "$2" >/dev/null 2>&1; true`, "sh", target, JSON.stringify(type === "we" ? {
+                name: entry.key,
+                type,
+                we_id: entry.weId
+            } : {
+                name: entry.key,
+                type
+            }), type];
+        // gone from the strip at once; the daemon's list and the file watcher catch up behind it
+        extras = extras.filter(e => e.key !== entry.key || e.type !== type);
+        delProc.running = true;
+        return true;
+    }
+
+    Process {
+        id: delProc
+
+        onExited: root.refresh()
     }
 
     function refresh(): void {

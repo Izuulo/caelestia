@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Caelestia.Config
+import Caelestia.I18n
 import Caelestia.Models
 import qs.components
 import qs.components.effects
@@ -12,6 +13,13 @@ Item {
 
     required property var modelData // FileSystemEntry, or a WallMeta entry (same path / relativePath)
     required property ScreenState screenState
+
+    // right-click arms a permanent delete (click to confirm, right-click again to cancel)
+    property bool confirming: false
+    readonly property bool deletable: ["static", "video", "we"].includes(modelData.type ?? "static")
+
+    onModelDataChanged: confirming = false
+    PathView.onIsCurrentItemChanged: if (!PathView.isCurrentItem) confirming = false
 
     scale: 0.5
     opacity: 0
@@ -34,6 +42,12 @@ Item {
                 Wallpapers.setWallpaper(root.modelData.path);
             root.screenState.launcher = false;
         }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: root.confirming = root.deletable && !root.confirming
     }
 
     Elevation {
@@ -103,6 +117,51 @@ Item {
                     visible: (root.modelData.type ?? "static") !== "static"
                     text: root.modelData.type === "we" ? "animation" : "play_circle"
                     color: Colours.palette.m3primary
+                }
+            }
+        }
+        StyledRect {
+            anchors.fill: parent
+            opacity: root.confirming ? 1 : 0
+            visible: opacity > 0
+            color: Qt.alpha(Colours.palette.m3errorContainer, 0.88)
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            StateLayer {
+                color: Colours.palette.m3onErrorContainer
+                disabled: !root.confirming
+                onClicked: {
+                    root.confirming = false;
+                    WallMeta.remove(root.modelData);
+                }
+            }
+
+            Column {
+                anchors.centerIn: parent
+                spacing: Tokens.spacing.extraSmall
+
+                MaterialIcon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "delete_forever"
+                    color: Colours.palette.m3onErrorContainer
+                    fontStyle: Tokens.font.icon.builders.extraLarge.weight(Font.DemiBold).build()
+                }
+                StyledText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: Tr.tr("Delete permanently?")
+                    color: Colours.palette.m3onErrorContainer
+                    font: Tokens.font.label.large
+                }
+                StyledText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: Tr.tr("Click to confirm · right-click to cancel")
+                    color: Colours.palette.m3onErrorContainer
+                    font: Tokens.font.label.small
                 }
             }
         }
