@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 
-// Izuulo/caelestia: the filter row above the >wallpaper strip: All / Still / Animated and the download button that
+// Izuulo/caelestia: the filter row above the >wallpaper strip: All / Still / Animated / Recent and the download button that
 // opens the download window (`>download `). No hint text. Search does the rest: tags, names, colour names, fav.
 
 import "items"
@@ -25,6 +25,10 @@ Item {
         {
             id: "animated",
             label: Tr.tr("Animated")
+        },
+        {
+            id: "recent",
+            label: Tr.tr("Recent")
         }
     ]
 

@@ -9,7 +9,7 @@ import vm from "node:vm";
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(here, "../shell/utils/scripts/wallsearch.js"), "utf8").replace(/^\.pragma.*$/m, "");
 const ctx = vm.createContext({});
-vm.runInContext(`${src}\nthis.parse = parse; this.matches = matches;`, ctx);
+vm.runInContext(`${src}\nthis.parse = parse; this.matches = matches; this.recent = recent;`, ctx);
 const plain = x => JSON.parse(JSON.stringify(x)); // objects from another realm fail deepEqual's prototype check
 const parse = s => plain(ctx.parse(s));
 const matches = (e, s, tab = "all") => ctx.matches(e, ctx.parse(s), tab);
@@ -80,4 +80,16 @@ test("kind words still work", () => {
     assert.equal(matches(entry({ type: "we" }), "engine"), true);
     assert.equal(matches(entry({ type: "video" }), "animated"), true);
     assert.equal(matches(entry({ type: "static" }), "video"), false);
+});
+
+test("recent: newest first, capped, entries without a time left out", () => {
+    const es = [entry({ key: "a", mtime: 10 }), entry({ key: "b", mtime: 30 }), entry({ key: "c" }), entry({ key: "d", mtime: 20 })];
+    assert.deepEqual(plain(ctx.recent(es, 10)).map(e => e.key), ["b", "d", "a"]);
+    assert.deepEqual(plain(ctx.recent(es, 2)).map(e => e.key), ["b", "d"]);
+    assert.deepEqual(es.map(e => e.key), ["a", "b", "c", "d"]); // the input keeps its order
+});
+
+test("the recent tab matches every kind", () => {
+    assert.equal(matches(entry({ type: "we" }), "", "recent"), true);
+    assert.equal(matches(entry({ type: "static" }), "", "recent"), true);
 });

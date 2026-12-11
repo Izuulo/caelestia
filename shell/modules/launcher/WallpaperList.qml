@@ -66,12 +66,13 @@ PathView {
                     root.currentIndex = Math.max(0, Math.min(root.currentIndex, values.length - 1));
                 return;
             }
-            root.currentIndex = search ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent);
+            // the Recent tab starts on its newest, everything else on the applied wallpaper
+            root.currentIndex = search || WallMeta.tab === "recent" ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent);
         }
     }
 
     Component.onCompleted: {
-        currentIndex = scriptModel.values.findIndex(w => w.path === Wallpapers.actualCurrent);
+        currentIndex = WallMeta.tab === "recent" ? 0 : scriptModel.values.findIndex(w => w.path === Wallpapers.actualCurrent);
         WallMeta.refresh(); // Izuulo/caelestia: pick up what skwd-daemon has learnt since (new videos, tags, favourites)
     }
     Component.onDestruction: Wallpapers.stopPreview()

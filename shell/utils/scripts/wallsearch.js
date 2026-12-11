@@ -43,7 +43,7 @@ function parse(search) {
     return { words, buckets, fav };
 }
 
-// entry: a WallMeta strip entry; parsed: parse()'s result; tab: "all" | "static" | "animated"
+// entry: a WallMeta strip entry; parsed: parse()'s result; tab: "all" | "static" | "animated" | "recent" (every kind, see recent())
 function matches(entry, parsed, tab) {
     if (tab === "static" && entry.type !== "static")
         return false;
@@ -56,4 +56,10 @@ function matches(entry, parsed, tab) {
     const kind = entry.type === "we" ? "engine scene wallpaper engine animated" : entry.type === "video" ? "video animated" : "";
     const hay = (entry.relativePath + " " + entry.key + " " + kind + " " + entry.tags.join(" ")).toLowerCase();
     return parsed.words.every(w => hay.includes(w));
+}
+
+// The Recent tab: what came in last. Newest first by the file's time (skwd's mtime, seconds), at most `limit`;
+// entries without a time (not known to skwd) are left out. Does not change the array it is given.
+function recent(entries, limit) {
+    return entries.filter(e => e.mtime > 0).sort((a, b) => b.mtime - a.mtime).slice(0, limit);
 }

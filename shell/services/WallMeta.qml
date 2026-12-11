@@ -2,7 +2,7 @@ pragma Singleton
 
 // Izuulo/caelestia: yomichi's wallpaper data for the >wallpaper strip (rice piece 3, step 1).
 // Reads skwd-daemon (`skwd wall list`: type, tags, colour bucket, favourite, thumbnails) and filters by
-// tab (all / static / animated) and search words (names, tags, colour names, fav); see utils/scripts/wallsearch.js.
+// tab (all / static / animated / recent) and search words (names, tags, colour names, fav); see utils/scripts/wallsearch.js.
 // Without skwd-daemon `available` stays false and the strip shows Caelestia's own list, unfiltered.
 
 import "../utils/scripts/wallsearch.js" as WallSearch
@@ -41,7 +41,8 @@ Singleton {
                 tags: m ? m.tags : [],
                 bucket: m ? m.bucket : -1,
                 favourite: m ? m.favourite : false,
-                uses: m ? m.uses : 0
+                uses: m ? m.uses : 0,
+                mtime: m ? m.mtime : 0
             });
         }
         return out.concat(extras);
@@ -111,7 +112,8 @@ Singleton {
 
     function query(search: string): var {
         const parsed = WallSearch.parse(search);
-        return entries.filter(e => WallSearch.matches(e, parsed, tab));
+        const found = entries.filter(e => WallSearch.matches(e, parsed, tab));
+        return tab === "recent" ? WallSearch.recent(found, 40) : found;
     }
 
     // Pictures and videos go to Caelestia through yomichi's wallfx: its outline transition plays on its own layer
@@ -297,7 +299,8 @@ skwd wall delete "$2" >/dev/null 2>&1; true`, "sh", target, JSON.stringify(type 
                         tags,
                         bucket: root.bucketOf(w.hue ?? 99),
                         favourite: !!w.favourite,
-                        uses: w.apply_count ?? 0
+                        uses: w.apply_count ?? 0,
+                        mtime: w.mtime ?? 0 // when it landed in the folder (seconds): the Recent tab
                     };
                     meta[w.name] = m;
                     if (w.type === "video" || w.type === "we")
@@ -311,7 +314,8 @@ skwd wall delete "$2" >/dev/null 2>&1; true`, "sh", target, JSON.stringify(type 
                             tags,
                             bucket: m.bucket,
                             favourite: m.favourite,
-                            uses: m.uses
+                            uses: m.uses,
+                            mtime: m.mtime
                         }));
                 }
                 root.meta = meta;
