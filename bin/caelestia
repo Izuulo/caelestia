@@ -9,6 +9,11 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/caelestia
 
 cur=$(grep -o '"mode": *"[a-z]*"' "$state/scheme.json" 2>/dev/null | grep -o '[a-z]*"$' | tr -d '"')
 new=
+# No crossfade while wallfx plays a wallpaper transition: the windows are away and the transition already covers the
+# change, and a frozen capture of the transition fading out over it showed as a ghost of the old picture.
+case "$(cat "${XDG_RUNTIME_DIR:-/tmp}/skwd-wallfx.state" 2>/dev/null)" in
+loading|run|held|fadeout) CAELESTIA_NO_FADE=1 ;;
+esac
 if [ -z "$CAELESTIA_NO_FADE" ] && [ -n "$cur" ]; then
     case "$1 $2" in
     "scheme set")      # -m/--mode X
