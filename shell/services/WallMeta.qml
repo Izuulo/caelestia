@@ -18,6 +18,9 @@ Singleton {
     property bool available: false
     property var meta: ({}) // file name / Workshop id -> skwd entry
     property var extras: [] // videos and Wallpaper Engine scenes (not in Caelestia's file list)
+    // Workshop id -> {title, tags} from the item's project.json. skwd names a Workshop item by its id, so without this
+    // a scene is labelled "3509516240" and a search for a word in its title ("asa") can't find it.
+    property var weTitles: ({})
 
     property string tab: "all"
     property string remote: "" // the download window is open on this source: "wallhaven" | "workshop" (DownloadBrowser sets it)
@@ -42,6 +45,17 @@ Singleton {
             });
         }
         return out.concat(extras);
+    }
+
+    // An engine entry with its Workshop title as the label (searched and shown) and project.json's tags added.
+    function withTitle(e: var): var {
+        const t = e.type === "we" ? weTitles[e.weId] : null;
+        if (!t)
+            return e;
+        return Object.assign({}, e, {
+            relativePath: t.title || e.relativePath,
+            tags: e.tags.concat(t.tags.filter(x => !e.tags.includes(x)))
+        });
     }
 
     function bucketOf(hue: int): int {
@@ -212,6 +226,7 @@ skwd wall delete "$2" >/dev/null 2>&1; true`, "sh", target, JSON.stringify(type 
 
     function refresh(): void {
         listProc.running = true;
+        titleProc.running = true;
     }
 
     Component.onCompleted: refresh()
@@ -283,7 +298,7 @@ skwd wall delete "$2" >/dev/null 2>&1; true`, "sh", target, JSON.stringify(type 
                     };
                     meta[w.name] = m;
                     if (w.type === "video" || w.type === "we")
-                        extras.push({
+                        extras.push(root.withTitle({
                             path: w.thumb || w.thumb_sm,
                             file: w.video_file || "",
                             relativePath: w.name, // the title (the badge says video / scene); searched like the tags
@@ -294,7 +309,7 @@ skwd wall delete "$2" >/dev/null 2>&1; true`, "sh", target, JSON.stringify(type 
                             bucket: m.bucket,
                             favourite: m.favourite,
                             uses: m.uses
-                        });
+                        }));
                 }
                 root.meta = meta;
                 root.extras = extras;
@@ -307,6 +322,33 @@ skwd wall delete "$2" >/dev/null 2>&1; true`, "sh", target, JSON.stringify(type 
             if (code !== 0) {
                 root.available = false;
                 Wallpapers.previewPicture = true;
+            }
+        }
+    }
+
+    // Titles and tags of the downloaded Workshop items (their project.json).
+    Process {
+        id: titleProc
+
+        command: ["python3", "-c", `import json,os,sys
+d=sys.argv[1];out={}
+for n in os.listdir(d):
+    try:
+        j=json.load(open(os.path.join(d,n,'project.json'),encoding='utf-8-sig'))
+        out[n]={'title':str(j.get('title') or ''),'tags':[str(t).lower() for t in (j.get('tags') or [])]}
+    except Exception:
+        pass
+print(json.dumps(out))`, Workshop.weDir]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let titles;
+                try {
+                    titles = JSON.parse(text);
+                } catch (e) {
+                    return;
+                }
+                root.weTitles = titles;
+                root.extras = root.extras.map(e => root.withTitle(e));
             }
         }
     }
