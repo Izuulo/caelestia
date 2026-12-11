@@ -48,7 +48,7 @@ Singleton {
     property bool restart: false
 
     function url(): string {
-        const p = ["appid=431960", "return_previews=true", "return_tags=true", "return_metadata=true", `numperpage=${perPage}`, `page=${page}`];
+        const p = ["appid=431960", "return_previews=true", "return_tags=true", "return_metadata=true", "return_short_description=true", `numperpage=${perPage}`, `page=${page}`];
         // the search words filter every sort (yomichi switches to text ranking, 12, which left the sort chips idle)
         const type = ({
                     trend: 3,
@@ -254,6 +254,11 @@ Singleton {
                     preview: f.preview_url ?? "",
                     size: parseInt(f.file_size) || 0,
                     favourites: f.favorited ?? 0,
+                    subscriptions: f.lifetime_subscriptions ?? f.subscriptions ?? 0,
+                    views: f.views ?? 0,
+                    created: f.time_created ?? 0,
+                    updated: f.time_updated ?? 0,
+                    description: f.short_description ?? "",
                     kind: tags.includes("Scene") ? "scene" : tags.includes("Video") ? "video" : (tags[0] ?? "").toLowerCase(),
                     tags
                 };

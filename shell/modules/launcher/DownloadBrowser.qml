@@ -39,6 +39,8 @@ Item {
             if (Workshop.message && Workshop.message !== "Download complete")
                 return Workshop.message;
         }
+        if (showingDetail)
+            return Tr.tr("%1 of %2  ·  ← → browse  ·  ↵ download + apply  ·  shift ↵ download  ·  esc back to results").arg(grid.currentIndex + 1).arg(entries.length);
         return entries.length ? Tr.tr("%1 results  ·  ↵ download + apply  ·  shift ↵ download  ·  esc back").arg(entries.length) : Tr.tr("No results");
     }
 
@@ -163,12 +165,114 @@ Item {
                 })).filter(o => w < o.w || h < o.h).map(o => `${o.name} (${o.w}×${o.h})`);
     }
 
+    // Izuulo/caelestia: a click on a thumbnail opens it big, taking over the grid's place (search + filters stay on top).
+    property bool detailOpen: false
+    readonly property bool showingDetail: detailOpen && picked !== null
+
+    function formatDate(v): string {
+        if (!v)
+            return "";
+        const d = typeof v === "number" ? new Date(v * 1000) : new Date(String(v).replace(" ", "T"));
+        return isNaN(d.getTime()) ? "" : Qt.formatDate(d, "d MMM yyyy");
+    }
+
+    function capital(s: string): string {
+        return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+    }
+
+    // [{ label, value }] for the picked one: what the source gives us, empty values left out
+    readonly property var detailStats: {
+        const e = picked;
+        if (!e)
+            return [];
+        const st = e.stats ?? {};
+        let rows;
+        if (e.type === "wallhaven") {
+            const short = shortMonitors(e);
+            rows = [
+                {
+                    label: Tr.tr("Resolution"),
+                    value: (e.resolution ?? "").replace(/x/i, " × ")
+                },
+                {
+                    label: Tr.tr("Fits your screens"),
+                    value: e.resolution ? (short.length ? Tr.tr("Soft on %1").arg(short.join(", ")) : Tr.tr("Sharp on all")) : ""
+                },
+                {
+                    label: Tr.tr("Ratio"),
+                    value: st.ratio ? Number(st.ratio).toFixed(2) + ":1" : ""
+                },
+                {
+                    label: Tr.tr("File"),
+                    value: [(st.fileType ?? "").replace("image/", "").toUpperCase(), st.size ? Workshop.size(st.size) : ""].filter(x => x).join(" · ")
+                },
+                {
+                    label: Tr.tr("Views"),
+                    value: st.views ? Workshop.count(st.views) : ""
+                },
+                {
+                    label: Tr.tr("Favourites"),
+                    value: st.favourites ? Workshop.count(st.favourites) : ""
+                },
+                {
+                    label: Tr.tr("Category"),
+                    value: capital(st.category ?? "")
+                },
+                {
+                    label: Tr.tr("Rating"),
+                    value: (st.purity ?? "").toUpperCase()
+                },
+                {
+                    label: Tr.tr("Uploaded"),
+                    value: formatDate(st.created)
+                }
+            ];
+        } else {
+            rows = [
+                {
+                    label: Tr.tr("Type"),
+                    value: capital(st.kind ?? "")
+                },
+                {
+                    label: Tr.tr("Size"),
+                    value: st.size ? Workshop.size(st.size) : ""
+                },
+                {
+                    label: Tr.tr("Subscribers"),
+                    value: st.subscriptions ? Workshop.count(st.subscriptions) : ""
+                },
+                {
+                    label: Tr.tr("Favourites"),
+                    value: st.favourites ? Workshop.count(st.favourites) : ""
+                },
+                {
+                    label: Tr.tr("Views"),
+                    value: st.views ? Workshop.count(st.views) : ""
+                },
+                {
+                    label: Tr.tr("Created"),
+                    value: formatDate(st.created)
+                },
+                {
+                    label: Tr.tr("Updated"),
+                    value: st.updated && st.updated !== st.created ? formatDate(st.updated) : ""
+                }
+            ];
+        }
+        return rows.filter(r => r.value);
+    }
+
     signal closeRequested
 
     onSourceChanged: {
+        detailOpen = false;
         grid.currentIndex = 0;
         grid.positionViewAtBeginning();
     }
+
+    // a new search empties the results: back to the grid
+    onEntriesChanged: if (!entries.length)
+        detailOpen = false
 
     function loadMore(): void {
         if (wallhaven)
@@ -287,16 +391,23 @@ Item {
                 placeholderText: root.wallhaven ? Tr.tr("Search Wallhaven…") : Tr.tr("Search the Steam Workshop…")
 
                 // arrows move in the grid; left / right only at the text's ends so the caret still moves
-                Keys.onUpPressed: grid.moveCurrentIndexUp()
-                Keys.onDownPressed: grid.moveCurrentIndexDown()
+                // (open on one: left / right go to the previous / next picture, up / down do nothing)
+                Keys.onUpPressed: if (!root.showingDetail)
+                    grid.moveCurrentIndexUp()
+                Keys.onDownPressed: if (!root.showingDetail)
+                    grid.moveCurrentIndexDown()
                 Keys.onLeftPressed: event => {
-                    if (cursorPosition === 0)
+                    if (root.showingDetail)
+                        grid.moveCurrentIndexLeft();
+                    else if (cursorPosition === 0)
                         grid.moveCurrentIndexLeft();
                     else
                         event.accepted = false;
                 }
                 Keys.onRightPressed: event => {
-                    if (cursorPosition === length)
+                    if (root.showingDetail)
+                        grid.moveCurrentIndexRight();
+                    else if (cursorPosition === length)
                         grid.moveCurrentIndexRight();
                     else
                         event.accepted = false;
@@ -304,6 +415,8 @@ Item {
                 Keys.onEscapePressed: {
                     if (root.lowRes)
                         root.lowRes = null;
+                    else if (root.detailOpen)
+                        root.detailOpen = false;
                     else
                         root.closeRequested();
                 }
@@ -411,7 +524,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Tr.tr("Show")
                 font: Tokens.font.label.small
-                color: Colours.palette.m3outline
+                color: Colours.palette.m3onSurfaceVariant
             }
 
             Repeater {
@@ -441,7 +554,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Tr.tr("At least")
                 font: Tokens.font.label.small
-                color: Colours.palette.m3outline
+                color: Colours.palette.m3onSurfaceVariant
             }
 
             Repeater {
@@ -465,7 +578,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Tr.tr("Ratio")
                 font: Tokens.font.label.small
-                color: Colours.palette.m3outline
+                color: Colours.palette.m3onSurfaceVariant
             }
 
             Repeater {
@@ -495,7 +608,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Tr.tr("Show")
                 font: Tokens.font.label.small
-                color: Colours.palette.m3outline
+                color: Colours.palette.m3onSurfaceVariant
             }
 
             Repeater {
@@ -527,7 +640,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Tr.tr("Trending over")
                 font: Tokens.font.label.small
-                color: Colours.palette.m3outline
+                color: Colours.palette.m3onSurfaceVariant
             }
 
             Repeater {
@@ -558,6 +671,15 @@ Item {
         anchors.leftMargin: Tokens.padding.large
         anchors.rightMargin: Tokens.padding.large
         clip: true
+        opacity: root.showingDetail ? 0 : 1
+        visible: opacity > 0.01
+        enabled: !root.showingDetail
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
 
         // the bottom of the list fades out instead of ending in a hard line above the buttons
         layer.enabled: true
@@ -615,11 +737,255 @@ Item {
             width: grid.cellWidth
             height: grid.cellHeight
             current: GridView.isCurrentItem
-            onClicked: grid.currentIndex = index
+            onClicked: {
+                grid.currentIndex = index;
+                root.detailOpen = true;
+            }
         }
 
         StyledScrollBar.vertical: StyledScrollBar {
             flickable: grid
+        }
+    }
+
+    // The picked one, big: takes the grid's place (same area, so the search + filters stay on top and the buttons below).
+    // Image on top, the stats under it.
+    Item {
+        id: detail
+
+        anchors.top: header.bottom
+        anchors.topMargin: Tokens.spacing.medium
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: footer.top
+        anchors.leftMargin: Tokens.padding.large
+        anchors.rightMargin: Tokens.padding.large
+        opacity: root.showingDetail ? 1 : 0
+        visible: opacity > 0.01
+        scale: root.showingDetail ? 1 : 0.94
+        transformOrigin: Item.Center
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
+
+        Behavior on scale {
+            Anim {
+                type: Anim.DefaultSpatial
+            }
+        }
+
+        // the picture: the thumbnail straight away, the full one on top once it has loaded.
+        // The frame is exactly the picture's size (no box around it), centred in the space above the stats.
+        Item {
+            id: picArea
+
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: detail.height - stats.implicitHeight - Tokens.spacing.large
+
+            StyledClippingRect {
+                id: bigPic
+
+                readonly property real fit: thumbImg.implicitWidth > 0 && thumbImg.implicitHeight > 0 ? Math.min(picArea.width / thumbImg.implicitWidth, picArea.height / thumbImg.implicitHeight) : 0
+
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: thumbImg.implicitWidth * fit
+                height: thumbImg.implicitHeight * fit
+                color: "transparent"
+                radius: Tokens.rounding.large
+
+                Image {
+                    id: thumbImg
+
+                    anchors.fill: parent
+                    asynchronous: true
+                    fillMode: Image.Stretch
+                    source: root.picked?.path ?? ""
+                    sourceSize.width: 1000
+                }
+
+                Image {
+                    id: fullPic
+
+                    anchors.fill: parent
+                    asynchronous: true
+                    fillMode: Image.PreserveAspectCrop
+                    source: root.showingDetail ? (root.picked?.full ?? "") : ""
+                    sourceSize.width: Math.min(picArea.width * 2, 3840)
+                    opacity: status === Image.Ready ? 1 : 0
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                }
+
+                // back to the results
+                IconButton {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.margins: Tokens.padding.medium
+                    icon: "arrow_back"
+                    type: IconButton.Tonal
+                    onClicked: root.detailOpen = false
+                }
+
+                // ✓ in the folder, hourglass while it comes, ! failed
+                StyledRect {
+                    visible: root.pickedState !== ""
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.margins: Tokens.padding.medium
+                    implicitWidth: stateRow.implicitWidth + Tokens.padding.medium * 2
+                    implicitHeight: stateRow.implicitHeight + Tokens.padding.small * 2
+                    radius: Tokens.rounding.full
+                    color: Colours.tPalette.m3surfaceContainer
+
+                    Row {
+                        id: stateRow
+
+                        anchors.centerIn: parent
+                        spacing: Tokens.spacing.small
+
+                        MaterialIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.pickedState === "local" ? "check_circle" : root.pickedState === "downloading" ? "hourglass_top" : "error"
+                            fill: root.pickedState === "local" ? 1 : 0
+                            color: root.pickedState === "error" ? Colours.palette.m3error : Colours.palette.m3primary
+                        }
+
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.pickedState === "local" ? Tr.tr("In your wallpapers") : root.pickedState === "downloading" ? Tr.tr("Downloading… %1%").arg(Math.round(WallMeta.remoteProgress(root.picked) * 100)) : Tr.tr("Download failed")
+                            font: Tokens.font.label.medium
+                        }
+                    }
+                }
+
+                StyledRect {
+                    visible: root.pickedState === "downloading"
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    implicitHeight: 4
+                    implicitWidth: parent.width * WallMeta.remoteProgress(root.picked ?? {})
+                    color: Colours.palette.m3primary
+                }
+            }
+        }
+
+        Column {
+            id: stats
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: picArea.top
+            anchors.topMargin: bigPic.height + Tokens.spacing.large
+            spacing: Tokens.spacing.medium
+
+            StyledText {
+                visible: text !== ""
+                width: parent.width
+                elide: Text.ElideRight
+                text: root.picked?.title ?? ""
+                font: Tokens.font.title.medium
+            }
+
+            StyledText {
+                visible: text !== ""
+                width: parent.width
+                elide: Text.ElideRight
+                maximumLineCount: 2
+                wrapMode: Text.WordWrap
+                text: root.picked?.stats?.description ?? ""
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.body.small
+            }
+
+            Flow {
+                width: parent.width
+                spacing: Tokens.spacing.small
+
+                Repeater {
+                    model: ScriptModel {
+                        values: root.detailStats
+                    }
+
+                    Column {
+                        id: tile
+
+                        required property var modelData
+
+                        spacing: 0
+                        rightPadding: Tokens.spacing.large
+
+                        StyledText {
+                            text: tile.modelData.label
+                            font: Tokens.font.label.medium
+                            color: Colours.palette.m3onSurfaceVariant
+                        }
+
+                        StyledText {
+                            text: tile.modelData.value
+                            font: Tokens.font.title.small
+                            color: Colours.palette.m3onSurface
+                        }
+                    }
+                }
+            }
+
+            // Wallhaven's palette of the picture, or the Workshop item's tags
+            Flow {
+                visible: (root.picked?.stats?.colours?.length ?? 0) + (root.picked?.tags?.length ?? 0) > 0
+                width: parent.width
+                spacing: Tokens.spacing.small
+
+                Repeater {
+                    model: ScriptModel {
+                        values: root.picked?.stats?.colours ?? []
+                    }
+
+                    Rectangle {
+                        required property string modelData
+
+                        width: 18
+                        height: 18
+                        radius: width / 2
+                        color: modelData
+                    }
+                }
+
+                Repeater {
+                    model: ScriptModel {
+                        values: (root.picked?.tags ?? []).slice(0, 14)
+                    }
+
+                    StyledRect {
+                        id: chip
+
+                        required property string modelData
+
+                        implicitWidth: chipText.implicitWidth + Tokens.padding.medium * 2
+                        implicitHeight: chipText.implicitHeight + Tokens.padding.small
+                        radius: Tokens.rounding.full
+                        color: Colours.tPalette.m3surfaceContainerHigh
+
+                        StyledText {
+                            id: chipText
+
+                            anchors.centerIn: parent
+                            text: chip.modelData
+                            font: Tokens.font.label.small
+                            color: Colours.palette.m3onSurfaceVariant
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -641,7 +1007,7 @@ Item {
             elide: Text.ElideRight
             text: root.statusText
             font: Tokens.font.label.small
-            color: (root.wallhaven ? Wallhaven.error : Workshop.error) ? Colours.palette.m3error : Colours.palette.m3outline
+            color: (root.wallhaven ? Wallhaven.error : Workshop.error) ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
         }
 
         Row {

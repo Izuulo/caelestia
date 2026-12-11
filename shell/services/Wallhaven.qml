@@ -188,7 +188,17 @@ Singleton {
                         full: i.path,
                         thumb: i.thumbs?.large ?? i.thumbs?.small ?? "",
                         resolution: i.resolution ?? "",
-                        category: i.category ?? ""
+                        category: i.category ?? "",
+                        purity: i.purity ?? "",
+                        views: i.views ?? 0,
+                        favourites: i.favorites ?? 0,
+                        size: i.file_size ?? 0,
+                        fileType: i.file_type ?? "",
+                        ratio: i.ratio ?? "",
+                        created: i.created_at ?? "",
+                        source: i.source ?? "",
+                        url: i.url ?? "",
+                        colours: i.colors ?? []
                     }));
             root.results = root.page === 1 ? items : root.results.concat(items);
             root.lastPage = json.meta?.last_page ?? 1;

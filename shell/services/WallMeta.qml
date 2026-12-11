@@ -69,6 +69,7 @@ Singleton {
                 full: r.full,
                 relativePath: "", // no resolution / category label under the thumbnail
                 resolution: r.resolution,
+                stats: r,
                 key: r.id,
                 type: "wallhaven",
                 tags: [],
@@ -83,6 +84,8 @@ Singleton {
                 relativePath: [r.title, r.kind, r.favourites ? Workshop.count(r.favourites) + " ♥" : ""].filter(x => x).join(" · "),
                 key: r.id,
                 size: r.size,
+                title: r.title,
+                stats: r,
                 type: "workshop",
                 tags: r.tags,
                 bucket: -1,
