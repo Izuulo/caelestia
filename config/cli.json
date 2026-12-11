@@ -2,6 +2,6 @@
   "theme": {
     "iconThemeDark": "WhiteSur-dark",
     "iconThemeLight": "WhiteSur-light",
-    "postHook": "$HOME/.config/caelestia/bin/caelestia-tankobon-sync"
+    "postHook": "$HOME/.config/caelestia/bin/caelestia-tankobon-sync; $HOME/.config/caelestia/bin/caelestia-luciole-sync"
   }
 }
