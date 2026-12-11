@@ -18,6 +18,8 @@ Singleton {
     property string sorting: "trend" // trend / new / toprated / popular
     property bool scenes: true
     property bool videos: true
+    property string ratings: "100" // Everyone, Questionable, Mature: which age ratings show (the tags below are left out when off)
+    property int days: 365 // how far back "trending" looks
     property bool wanted: false // the tab is open: search on changes
 
     property var results: []
@@ -37,13 +39,16 @@ Singleton {
     property string weDir: `${home}/.local/share/Steam/steamapps/workshop/content/431960`
     readonly property string home: Quickshell.env("HOME")
     readonly property string cacheDir: `${Quickshell.env("XDG_CACHE_HOME") || home + "/.cache"}/skwd-wall`
-    readonly property var adult: ["Mature", "Questionable", "NSFW", "Partial Nudity", "Nudity", "Gore"]
+    // tags left out per rating that is switched off (all three off is never allowed): the defaults, only "Everyone" on,
+    // leave out exactly what the picker always did
+    readonly property var ratingTags: [["Everyone"], ["Questionable", "Partial Nudity"], ["Mature", "NSFW", "Nudity", "Gore"]]
+    readonly property var adult: ratingTags.filter((t, i) => ratings[i] !== "1").reduce((all, t) => all.concat(t), []) // (no Array.flat in QML)
     readonly property int perPage: 24
     property var wantApply: ({}) // Workshop id -> apply when it's here
     property bool restart: false
 
     function url(): string {
-        const p = ["appid=431960", "return_previews=true", "return_tags=true", "return_metadata=true", `numperpage=${perPage}`, `page=${page}`];
+        const p = ["appid=431960", "return_previews=true", "return_tags=true", "return_metadata=true", "return_short_description=true", `numperpage=${perPage}`, `page=${page}`];
         // the search words filter every sort (yomichi switches to text ranking, 12, which left the sort chips idle)
         const type = ({
                     trend: 3,
@@ -53,7 +58,7 @@ Singleton {
                 })[sorting] ?? 3;
         p.push(`query_type=${type}`);
         if (type === 3)
-            p.push("days=7");
+            p.push(`days=${days}`);
         if (query)
             p.push(`search_text=${encodeURIComponent(query)}`);
         const kinds = [scenes ? "Scene" : "", videos ? "Video" : ""].filter(k => k);
@@ -147,6 +152,8 @@ Singleton {
     onSortingChanged: if (wanted) search()
     onScenesChanged: if (wanted) search()
     onVideosChanged: if (wanted) search()
+    onRatingsChanged: if (wanted) search()
+    onDaysChanged: if (wanted) search()
     onApiKeyChanged: if (wanted) search()
     onWantedChanged: if (wanted) {
         rescan();
@@ -157,7 +164,7 @@ Singleton {
         id: debounce
 
         interval: 400
-        onTriggered: root.search()
+        onTriggered: if (root.wanted) root.search()
     }
 
     FileView {
@@ -247,6 +254,11 @@ Singleton {
                     preview: f.preview_url ?? "",
                     size: parseInt(f.file_size) || 0,
                     favourites: f.favorited ?? 0,
+                    subscriptions: f.lifetime_subscriptions ?? f.subscriptions ?? 0,
+                    views: f.views ?? 0,
+                    created: f.time_created ?? 0,
+                    updated: f.time_updated ?? 0,
+                    description: f.short_description ?? "",
                     kind: tags.includes("Scene") ? "scene" : tags.includes("Video") ? "video" : (tags[0] ?? "").toLowerCase(),
                     tags
                 };

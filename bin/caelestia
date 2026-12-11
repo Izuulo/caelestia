@@ -1,0 +1,41 @@
+#!/bin/sh
+# Wrapper around /usr/bin/caelestia, first on PATH in Caelestia's Hyprland (hypr-user.lua), so the shell, `tm` and
+# the picker all go through it. It only adds one thing: a change that flips light <-> dark is shown as a crossfade
+# (shell/modules/themefade: capture the screen, change, fade the old picture out). Everything else, and any failure
+# on the way, runs the real CLI untouched. Off with CAELESTIA_NO_FADE=1.
+REAL=/usr/bin/caelestia
+PATH=$(dirname "$0"):$PATH   # our qs wrapper
+state=${XDG_STATE_HOME:-$HOME/.local/state}/caelestia
+
+cur=$(grep -o '"mode": *"[a-z]*"' "$state/scheme.json" 2>/dev/null | grep -o '[a-z]*"$' | tr -d '"')
+new=
+# No crossfade while wallfx plays a wallpaper transition: the windows are away and the transition already covers the
+# change, and a frozen capture of the transition fading out over it showed as a ghost of the old picture.
+case "$(cat "${XDG_RUNTIME_DIR:-/tmp}/skwd-wallfx.state" 2>/dev/null)" in
+loading|run|held|fadeout) CAELESTIA_NO_FADE=1 ;;
+esac
+if [ -z "$CAELESTIA_NO_FADE" ] && [ -n "$cur" ]; then
+    case "$1 $2" in
+    "scheme set")      # -m/--mode X
+        prev=; for a in "$@"; do
+            case "$prev" in -m|--mode) new=$a ;; esac
+            prev=$a
+        done ;;
+    "wallpaper -f")    # smart mode picks the mode from the picture: ask what it would pick
+        case " $* " in *" -N "*|*" --no-smart "*|*" -p "*) ;; *)
+            new=$("$REAL" wallpaper -p "$3" 2>/dev/null | grep -o '"mode": *"[a-z]*"' | head -1 | grep -o '[a-z]*"$' | tr -d '"') ;;
+        esac ;;
+    esac
+fi
+
+if [ -n "$new" ] && [ "$new" != "$cur" ] && qs -c caelestia ipc call themefade hold >/dev/null 2>&1; then
+    for _ in $(seq 25); do   # wait (up to 0.5 s) until every screen is captured
+        [ "$(qs -c caelestia ipc call themefade ready 2>/dev/null)" = true ] && break
+        sleep 0.02
+    done
+    "$REAL" "$@"; rc=$?
+    sleep 0.25               # let the apps repaint under the old picture
+    qs -c caelestia ipc call themefade release >/dev/null 2>&1
+    exit $rc
+fi
+exec "$REAL" "$@"

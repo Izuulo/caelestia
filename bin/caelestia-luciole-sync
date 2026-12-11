@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Caelestia's theme post-hook (config/cli.json theme.postHook): hand the scheme to the Luciole file manager.
+
+Luciole has no idea what the desktop's light/dark mode is. Its `color_scheme = "auto"` just uses the [colors] table of
+~/.config/luciole/colors.toml, and that file was only ever written by yomichi's (dark-only) matugen template, so under
+Caelestia it stayed dark whatever `tm mode` said. This writes [colors] from Caelestia's current scheme (the CLI exports
+the colours of the current mode as SCHEME_COLOURS), so Luciole flips with the desktop. It live-reloads the file.
+Same role choices as themes/matugen/templates/luciole-colors.toml. Alpha suffixes need the patched Luciole
+(~/yomichi/external/luciole, branch kitty-glass). Run by hand (no env): reads ~/.local/state/caelestia/scheme.json."""
+import json, os, sys, tempfile
+
+state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+cfg = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+try:
+    if os.environ.get("SCHEME_COLOURS"):
+        c, mode = json.loads(os.environ["SCHEME_COLOURS"]), os.environ.get("SCHEME_MODE", "dark")
+    else:
+        s = json.load(open(os.path.join(state, "caelestia", "scheme.json")))
+        c, mode = s["colours"], s.get("mode", "dark")
+    h = lambda k: "#" + c[k].lstrip("#").lower()
+    roles = {
+        "primary": h("primary"), "on_primary": h("onPrimary"),
+        "primary_container": h("secondaryContainer"), "on_primary_container": h("onSurface"),
+        "secondary": h("secondary"), "on_secondary": h("onSecondary"),
+        "secondary_container": h("secondaryContainer"), "on_secondary_container": h("onSecondaryContainer"),
+        "tertiary": h("tertiary"), "on_tertiary": h("onTertiary"),
+        "tertiary_container": h("surfaceContainerHighest"), "on_tertiary_container": h("onSurface"),
+        "error": "#f38ba8" if mode == "dark" else h("error"), "on_error": h("onError"),
+        "error_container": h("errorContainer"), "on_error_container": h("onErrorContainer"),
+        "surface": h("surface"), "surface_container_low": h("surface"),  # the one glass layer: = the terminal background
+        "surface_container": h("surfaceContainer"), "surface_container_high": h("surfaceContainerHigh") + "80",
+        "surface_container_highest": h("surfaceContainerHighest"),
+        "on_surface": h("onSurface"), "on_surface_variant": h("onSurfaceVariant"),
+        "outline_variant": h("outlineVariant"),
+        "hover": h("surfaceContainerHighest") + "80", "on_hover": h("onSurface"),
+        "shadow": "#000000", "scrim": "#00000000",
+    }
+except (OSError, KeyError, ValueError, AttributeError):
+    sys.exit(0)   # no scheme yet: leave the file as it is
+out = os.path.join(cfg, "luciole", "colors.toml")
+if not os.path.isdir(os.path.dirname(out)):
+    sys.exit(0)   # Luciole isn't set up
+out = os.path.realpath(out)   # ~/.config/luciole is a symlink into yomichi: replace the real file, not the link
+body = "".join(f'{k} = "{v}"\n' + ("\n" if k in ("on_primary_container", "on_tertiary_container", "on_error_container",
+                                                  "on_surface_variant", "on_hover") else "") for k, v in roles.items())
+data = (f"# Written by Caelestia's theme post-hook (bin/caelestia-luciole-sync), {mode} mode. Luciole live-reloads this file.\n"
+        "# Same roles as themes/matugen/templates/luciole-colors.toml; alpha suffixes need the patched Luciole (kitty-glass).\n"
+        "[colors]\n" + body)
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out), prefix=".colors-")
+with os.fdopen(fd, "w") as f:
+    f.write(data)
+os.chmod(tmp, 0o644)
+os.replace(tmp, out)   # replace, never edit: the app watches the folder

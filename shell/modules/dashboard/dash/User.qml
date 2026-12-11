@@ -31,8 +31,7 @@ Item {
 
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.left: logoShape.right
-        anchors.leftMargin: -(Tokens.padding.largeIncreased + Tokens.padding.extraLarge) / 2
+        anchors.left: parent.left
         implicitWidth: height
 
         MaterialShape {
@@ -40,7 +39,7 @@ Item {
 
             anchors.centerIn: parent
             implicitSize: parent.height
-            shape: MaterialShape.Pill
+            shape: MaterialShape.Circle
             color: Qt.alpha(root.pfpFallbackColour, 1)
             opacity: root.pfpFallbackColour.a
             layer.enabled: true
@@ -50,7 +49,7 @@ Item {
 
                 containmentMask: QtObject {
                     function contains(pt: point): bool {
-                        return shape.contains(pt) && !logoShape.contains(mouse.mapToItem(logoShape, pt)) && !uptimeShape.contains(mouse.mapToItem(uptimeShape, pt));
+                        return shape.contains(pt);
                     }
                 }
 
@@ -107,7 +106,7 @@ Item {
                 MaterialShape {
                     anchors.centerIn: parent
                     implicitSize: parent.height * 0.7
-                    shape: MaterialShape.Diamond
+                    shape: MaterialShape.Circle
                     color: Colours.palette.m3primary
                     scale: mouse.pressed ? 0.9 : mouse.containsMouse ? 1 : 0.7
 
@@ -132,147 +131,17 @@ Item {
         }
     }
 
-    MaterialShape {
-        id: logoShape
-
-        x: Tokens.padding.extraSmall
-        implicitSize: Tokens.sizes.dashboard.logoSize + Tokens.padding.small * 2
-        shape: MaterialShape.Gem
-        color: Colours.palette.m3primaryContainer
-
-        Behavior on color {
-            CAnim {}
-        }
-
-        Loader {
-            anchors.centerIn: parent
-            sourceComponent: SysInfo.isDefaultLogo ? caelestiaLogo : osLogo
-        }
-    }
-
-    Component {
-        id: osLogo
-
-        ColouredIcon {
-            id: icon
-
-            source: SysInfo.osLogo
-            implicitSize: Tokens.sizes.dashboard.logoSize
-            colour: Colours.palette.m3onPrimaryContainer
-        }
-    }
-
-    Component {
-        id: caelestiaLogo
-
-        Logo {
-            implicitWidth: Tokens.sizes.dashboard.logoSize
-            implicitHeight: Tokens.sizes.dashboard.logoSize
-            topColour: Colours.palette.m3primary
-            bottomColour: Colours.palette.m3onPrimaryContainer
-        }
-    }
-
-    MaterialShape {
-        id: uptimeShape
-
-        anchors.bottom: parent.bottom
-        anchors.left: pfpContainer.right
-        anchors.bottomMargin: -Tokens.padding.small // Clamshell is taller than what it is visually
-        anchors.leftMargin: -Tokens.padding.extraLargeIncreased
-        implicitSize: Tokens.sizes.dashboard.uptimeSize + Tokens.padding.small * 2
-        shape: MaterialShape.ClamShell
-        color: Colours.palette.m3tertiaryContainer
-
-        Behavior on color {
-            CAnim {}
-        }
-
-        MaterialIcon {
-            anchors.centerIn: parent
-            text: "clock_arrow_up"
-            color: Colours.palette.m3onTertiaryContainer
-            fontStyle: Tokens.font.icon.medium
-        }
-    }
-
+    // Our look: the name sits beside the pfp where the uptime counter used to be.
     StyledText {
-        anchors.left: uptimeShape.right
-        anchors.verticalCenter: uptimeShape.verticalCenter
+        anchors.left: pfpContainer.right
+        anchors.bottom: parent.bottom
         anchors.leftMargin: Tokens.spacing.small
-        anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.1)
+        anchors.bottomMargin: Tokens.padding.small
 
-        // TRANSLATORS: %1 = system uptime, e.g. "2 days, 3 hours"
-        text: Tr.trCtx("up %1", "system uptime").arg(SysInfo.uptimeShort)
+        text: "Izuulo"
+        color: Colours.palette.m3onSurface
+        font: Tokens.font.title.medium
         width: Tokens.sizes.dashboard.userWidth - x - Tokens.padding.extraLarge
         elide: Text.ElideRight
-    }
-
-    StyledRect {
-        id: bubble1
-
-        anchors.left: pfpContainer.right
-        anchors.top: bubble2.bottom
-        anchors.leftMargin: Tokens.spacing.small
-        anchors.topMargin: -Tokens.spacing.extraSmall
-
-        implicitWidth: 10
-        implicitHeight: 10
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3secondaryContainer
-    }
-
-    StyledRect {
-        id: bubble2
-
-        anchors.left: bubble1.right
-        anchors.verticalCenter: wmContainer.bottom
-        anchors.leftMargin: Tokens.spacing.extraSmall
-
-        implicitWidth: 15
-        implicitHeight: 15
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3secondaryContainer
-    }
-
-    StyledRect {
-        id: wmContainer
-
-        anchors.left: bubble2.left
-        anchors.leftMargin: -Tokens.padding.medium
-        y: Tokens.padding.extraSmall
-
-        radius: Tokens.rounding.largeIncreased
-        color: Colours.palette.m3secondaryContainer
-        implicitWidth: wmLabel.implicitWidth + Tokens.padding.medium * 2
-        implicitHeight: wmLabel.implicitHeight + Tokens.padding.small * 2
-
-        Row {
-            id: wmLabel
-
-            anchors.centerIn: parent
-            spacing: Tokens.spacing.extraSmall
-
-            MaterialIcon {
-                id: wmIcon
-
-                anchors.verticalCenter: parent.verticalCenter
-                text: "select_window"
-                color: Colours.palette.m3onSecondaryContainer
-                fontStyle: wmText.font
-            }
-
-            StyledText {
-                id: wmText
-
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.1)
-                text: SysInfo.wm + "..."
-                color: Colours.palette.m3onSecondaryContainer
-                font: Tokens.font.body.builders.small.vaxis("slnt", -4).build()
-                width: Math.min(implicitWidth, Tokens.sizes.dashboard.userWidth - wmContainer.x - Tokens.padding.medium * 2 - wmIcon.implicitWidth - wmLabel.spacing - Tokens.padding.extraLarge)
-                elide: Text.ElideRight
-            }
-        }
     }
 }

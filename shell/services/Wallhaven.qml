@@ -19,6 +19,9 @@ Singleton {
     property string sorting: "toplist" // toplist / date_added / relevance
     property string categories: "111" // general, anime, people
     property int colour: -1 // yomichi bucket 0-11, 12 = grey
+    property string purity: "100" // sfw, sketchy, nsfw (nsfw needs the API key)
+    property string atleast: "" // minimum resolution, e.g. "2560x1440"; "" = any
+    property string ratios: "" // e.g. "16x9"; "" = any
     property string apiKey: Quickshell.env("WALLHAVEN_API_KEY") || skwdKey
 
     property var results: []
@@ -40,11 +43,15 @@ Singleton {
     property string skwdKey: ""
 
     function url(): string {
-        const p = [`categories=${categories}`, "purity=100", `sorting=${sorting}`, "order=desc", `page=${page}`];
+        const p = [`categories=${categories}`, `purity=${purity}`, `sorting=${sorting}`, "order=desc", `page=${page}`];
         if (query)
             p.push(`q=${encodeURIComponent(query)}`);
         if (sorting === "toplist")
-            p.push("topRange=1M");
+            p.push("topRange=1y"); // always the widest window, so the most posts show up
+        if (atleast)
+            p.push(`atleast=${atleast}`);
+        if (ratios)
+            p.push(`ratios=${ratios}`);
         if (colour >= 0 && colour < colours.length)
             p.push(`colors=${colours[colour]}`);
         if (apiKey)
@@ -121,6 +128,9 @@ Singleton {
     onSortingChanged: if (wanted) search()
     onCategoriesChanged: if (wanted) search()
     onColourChanged: if (wanted) search()
+    onPurityChanged: if (wanted) search()
+    onAtleastChanged: if (wanted) search()
+    onRatiosChanged: if (wanted) search()
     onWantedChanged: if (wanted) {
         rescan();
         search();
@@ -130,7 +140,7 @@ Singleton {
         id: debounce
 
         interval: 400
-        onTriggered: root.search()
+        onTriggered: if (root.wanted) root.search()
     }
 
     FileView {
@@ -178,7 +188,17 @@ Singleton {
                         full: i.path,
                         thumb: i.thumbs?.large ?? i.thumbs?.small ?? "",
                         resolution: i.resolution ?? "",
-                        category: i.category ?? ""
+                        category: i.category ?? "",
+                        purity: i.purity ?? "",
+                        views: i.views ?? 0,
+                        favourites: i.favorites ?? 0,
+                        size: i.file_size ?? 0,
+                        fileType: i.file_type ?? "",
+                        ratio: i.ratio ?? "",
+                        created: i.created_at ?? "",
+                        source: i.source ?? "",
+                        url: i.url ?? "",
+                        colours: i.colors ?? []
                     }));
             root.results = root.page === 1 ? items : root.results.concat(items);
             root.lastPage = json.meta?.last_page ?? 1;

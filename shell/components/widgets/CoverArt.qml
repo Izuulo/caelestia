@@ -16,6 +16,9 @@ Item {
     readonly property alias shape: shape
 
     property bool hadPrevious
+    // Our look: >= 0 draws the cover as a rounded rectangle with this corner radius
+    // instead of the animated cookie shape.
+    property real cornerRadius: -1
     property color fallbackColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
 
     // Slight glow to separate from bg
@@ -38,9 +41,17 @@ Item {
         layer.enabled: true
         opacity: root.fallbackColour.a
 
+        Rectangle {
+            anchors.fill: parent
+            visible: root.cornerRadius >= 0
+            radius: root.cornerRadius
+            color: Qt.alpha(root.fallbackColour, 1)
+        }
+
         MaterialShape {
             id: shape
 
+            visible: root.cornerRadius < 0
             implicitSize: root.width
             shape: MaterialShape.Cookie12Sided
             color: Qt.alpha(root.fallbackColour, 1)

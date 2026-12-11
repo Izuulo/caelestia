@@ -28,12 +28,12 @@ end
 -- YOMICHI_HYPR to find its spotlight-binds.lua and the shared binds for its guide (~/.config/hypr is Caelestia's here).
 local yhypr = home .. "/.config/caelestia/yomichi-hypr"
 hl.env("YOMICHI_HYPR", yhypr)
+hl.env("YOMICHI_SPOTLIGHT", home .. "/.config/quickshell/spotlight")   -- Spotlight's folder: its engine and plugins are hosted by Caelestia's launcher
 
 hl.on("hyprland.start", function()
     hl.exec_cmd(dots .. " splash in")             -- "Welcome to Caelestia" until its bar is up (only right after a switch)
     hl.exec_cmd("/usr/lib/pam_kwallet_init")      -- unlock KWallet with the login password, as in yomichi
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
-    hl.exec_cmd(home .. "/.config/quickshell/spotlight/scripts/start.sh")   -- Spotlight daemon (Super tap, Super+V), as in yomichi
 end)
 
 -- The keys every profile shares (config/hypr/binds-shared.lua). They replace Caelestia's binds on the same keys;
@@ -47,7 +47,13 @@ local function step_workspace(dir)
     local target = cur + dir
     if target >= 1 and target <= 10 then hl.dispatch(hl.dsp.focus({ workspace = target })) end
 end
-dofile(yhypr .. "/binds-shared.lua")({ scripts = yhypr .. "/scripts/", step = step_workspace })
+-- Tap Super / Super+Space / Super+V open Caelestia's own launcher (Spotlight's search is hosted inside it), so no
+-- separate Spotlight daemon runs here.
+dofile(yhypr .. "/binds-shared.lua")({
+    scripts = yhypr .. "/scripts/", step = step_workspace,
+    launcher = "qs -c caelestia ipc call drawers toggle launcher",
+    clipboard = "qs -c caelestia ipc call launcher open '#'",
+})
 
 -- ## Session
 hl.bind("SUPER + CTRL + ALT + Y", hl.dsp.exec_cmd(dots .. " switch yomichi"))   -- back to the yomichi desktop (dots)
@@ -72,6 +78,9 @@ hl.window_rule({ match = { class = "^([Ss]potify|spotifast)$" }, workspace = "sp
 -- ## Theme
 hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd(home .. "/.local/bin/theme-mode toggle"))   -- monochrome <-> wallpaper-coloured theme (tm)
 
+-- ## Wallpaper
+hl.bind("ALT + X", hl.dsp.exec_cmd("qs -c caelestia ipc call launcher wallpaper"))   -- wallpaper strip (>wallpaper: pictures, videos, Engine scenes, Wallhaven, Workshop); again closes it
+
 -- ## Look
 -- kitty draws its own see-through background, so Hyprland keeps it opaque and its text stays crisp.
 hl.window_rule({ match = { class = "kitty" }, opacity = "1.0 override" })
@@ -85,9 +94,15 @@ local brave_media_title = "^(\\(\\d+\\) )?(.+ - )?(" .. table.concat(brave_media
                           .. "|^.+ / X - Brave$"
 hl.window_rule({ name = "brave-media-opaque", match = { class = "^(brave-browser)$", title = brave_media_title }, opacity = "1.0 override" })
 hl.window_rule({ name = "pip-opaque", match = { title = "Picture(-| )in(-| )[Pp]icture" }, opacity = "1.0 override" })
+-- Tankobon (anime/manga viewer) is all video and pages: no glass at all, or the wallpaper shows through the picture.
+hl.window_rule({ name = "tankobon-opaque", match = { class = "^tankobon$" }, opacity = "1.0 override" })
+-- wallfx renders a Wallpaper Engine scene to a still (`linux-wallpaperengine --window ... --screenshot`, shell/wallpicker/wallfx/wallfx)
+-- before the outline plays over it. The window it needs is a throwaway: invisible (it still renders, opacity 0), no focus, no animation.
+-- "override" is needed here too, and "0.0 0.0" does not work (the rule in config/hypr/hyprland.lua is for the yomichi profile only).
+hl.window_rule({ name = "wallfx-render", match = { initial_title = "^wallpaperengine$" }, float = true, opacity = "0.0 override", no_focus = true, no_anim = true })
 hl.env("CAELESTIA_KITTY", home .. "/.config/caelestia/kitty.conf")   -- the main kitty.conf includes it: 0.65 glass
--- Colours follow the wallpaper: Caelestia's dynamic scheme, pastel (tonalspot), always dark (bin/caelestia-look-init;
--- `caelestia wallpaper -N` keeps it up to date without switching to light mode on a light wallpaper).
+-- Colours follow the wallpaper: Caelestia's dynamic scheme, pastel (tonalspot), light or dark by the wallpaper (bin/caelestia-look-init;
+-- the shell's smart scheme flips it to light on a light wallpaper; caelestia-tankobon-sync feeds the Tankobon app).
 hl.on("hyprland.start", function()
     hl.exec_cmd(qsbin .. "/caelestia-look-init")
 end)

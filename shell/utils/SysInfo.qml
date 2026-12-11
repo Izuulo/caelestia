@@ -14,8 +14,11 @@ Singleton {
     property string osPrettyName
     property string osId
     property list<string> osIdLike
-    property string osLogo: Qt.resolvedUrl(`${Quickshell.shellDir}/assets/logo.svg`)
-    property bool isDefaultLogo: true
+    // Our look: the logo everywhere (dashboard, lock screen, bar) is the CachyOS mark, not Caelestia's.
+    // `general.logo = "caelestia"` still brings Caelestia's back.
+    readonly property string cachyosLogo: Qt.resolvedUrl(`${Quickshell.shellDir}/assets/cachyos.svg`)
+    property string osLogo: cachyosLogo
+    property bool isDefaultLogo: false
 
     property string uptime
     // Uptime trimmed to its two largest components
@@ -60,15 +63,14 @@ Singleton {
             root.osId = fd("ID");
             root.osIdLike = fd("ID_LIKE").split(" ");
 
-            const logo = Quickshell.iconPath(fd("LOGO"), true);
             if (GlobalConfig.general.logo === "caelestia") {
                 root.osLogo = Qt.resolvedUrl(`${Quickshell.shellDir}/assets/logo.svg`);
                 root.isDefaultLogo = true;
             } else if (GlobalConfig.general.logo) {
                 root.osLogo = Quickshell.iconPath(GlobalConfig.general.logo, true) || "file://" + Paths.absolutePath(GlobalConfig.general.logo);
                 root.isDefaultLogo = false;
-            } else if (logo) {
-                root.osLogo = logo;
+            } else {
+                root.osLogo = root.cachyosLogo;
                 root.isDefaultLogo = false;
             }
         }

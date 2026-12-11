@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Caelestia.Config
+import Caelestia.I18n
 import Caelestia.Models
 import qs.components
 import qs.components.effects
@@ -12,20 +13,13 @@ Item {
 
     required property var modelData // FileSystemEntry, or a WallMeta entry (same path / relativePath)
     required property ScreenState screenState
-    readonly property bool workshop: root.modelData.type === "workshop"
-    readonly property bool remote: root.modelData.type === "wallhaven" || workshop
-    // Wallhaven / Workshop: local, downloading (queued too), error, or "" (not here yet)
-    readonly property string whState: {
-        if (!remote)
-            return "";
-        const k = root.modelData.key;
-        if (workshop) {
-            const s = Workshop.status[k] ?? "";
-            return Workshop.local[k] || s === "done" ? "local" : s === "queued" || s === "downloading" ? "downloading" : s === "error" || s === "auth_error" ? "error" : "";
-        }
-        return Wallhaven.local[k] ? "local" : Wallhaven.status[k] ?? "";
-    }
-    readonly property real dlProgress: workshop ? Workshop.progress[root.modelData.key] ?? 0 : Wallhaven.progress[root.modelData.key] ?? 0
+
+    // right-click arms a permanent delete (click to confirm, right-click again to cancel)
+    property bool confirming: false
+    readonly property bool deletable: ["static", "video", "we"].includes(modelData.type ?? "static")
+
+    onModelDataChanged: confirming = false
+    PathView.onIsCurrentItemChanged: if (!PathView.isCurrentItem) confirming = false
 
     scale: 0.5
     opacity: 0
@@ -48,6 +42,12 @@ Item {
                 Wallpapers.setWallpaper(root.modelData.path);
             root.screenState.launcher = false;
         }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: root.confirming = root.deletable && !root.confirming
     }
 
     Elevation {
@@ -81,19 +81,9 @@ Item {
             fontStyle: Tokens.font.icon.builders.extraLarge.scale(2).weight(Font.DemiBold).build()
         }
 
-        // Wallhaven / Workshop results are remote thumbnails: a plain Image, no Caelestia cache
-        Image {
-            anchors.fill: parent
-            visible: root.remote
-            asynchronous: true
-            fillMode: Image.PreserveAspectCrop
-            source: root.remote ? root.modelData.path : ""
-        }
-
         CachingImage {
             anchors.fill: parent
-            visible: !root.remote
-            path: root.remote ? "" : root.modelData.path
+            path: root.modelData.path
             smooth: !root.PathView.view.moving
             sourceSize: {
                 const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
@@ -124,35 +114,57 @@ Item {
                     color: Colours.palette.m3primary
                 }
                 MaterialIcon {
-                    visible: (root.modelData.type ?? "static") !== "static" && !(root.workshop && root.whState !== "local" && root.whState !== "error")
-                    // Wallhaven: ✓ in the folder, ↓ not yet (error = retry), a spinner-ish hourglass while it comes
-                    text: root.remote ? (root.whState === "local" ? "check_circle" : root.whState === "downloading" ? "hourglass_top" : root.whState === "error" ? "error" : "download")
-                        : root.modelData.type === "we" ? "animation" : "play_circle"
-                    fill: root.whState === "local" ? 1 : 0
-                    color: root.whState === "error" ? Colours.palette.m3error : Colours.palette.m3primary
-                }
-                // Workshop: ↓ and the size before it's here, the percentage while it comes
-                StyledText {
-                    visible: root.workshop && root.whState !== "local" && root.whState !== "error"
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.whState === "downloading" ? `${Math.round(root.dlProgress * 100)}%` : `↓ ${Workshop.size(root.modelData.size ?? 0) || "Workshop"}`
-                    font: Tokens.font.label.medium
-                    color: Colours.palette.m3onSurface
+                    visible: (root.modelData.type ?? "static") !== "static"
+                    text: root.modelData.type === "we" ? "animation" : "play_circle"
+                    color: Colours.palette.m3primary
                 }
             }
         }
-    }
+        StyledRect {
+            anchors.fill: parent
+            opacity: root.confirming ? 1 : 0
+            visible: opacity > 0
+            color: Qt.alpha(Colours.palette.m3errorContainer, 0.88)
 
-    // download progress along the bottom of the thumbnail
-    StyledRect {
-        visible: root.whState === "downloading"
-        anchors.left: image.left
-        anchors.bottom: image.bottom
-        anchors.margins: Tokens.padding.small
-        implicitHeight: 4
-        implicitWidth: (image.width - Tokens.padding.small * 2) * root.dlProgress
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3primary
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            StateLayer {
+                color: Colours.palette.m3onErrorContainer
+                disabled: !root.confirming
+                onClicked: {
+                    root.confirming = false;
+                    WallMeta.remove(root.modelData);
+                }
+            }
+
+            Column {
+                anchors.centerIn: parent
+                spacing: Tokens.spacing.extraSmall
+
+                MaterialIcon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "delete_forever"
+                    color: Colours.palette.m3onErrorContainer
+                    fontStyle: Tokens.font.icon.builders.extraLarge.weight(Font.DemiBold).build()
+                }
+                StyledText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: Tr.tr("Delete permanently?")
+                    color: Colours.palette.m3onErrorContainer
+                    font: Tokens.font.label.large
+                }
+                StyledText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: Tr.tr("Click to confirm · right-click to cancel")
+                    color: Colours.palette.m3onErrorContainer
+                    font: Tokens.font.label.small
+                }
+            }
+        }
     }
 
     StyledText {

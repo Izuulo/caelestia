@@ -36,6 +36,9 @@ StyledListView {
             return "actions";
         }
 
+        if (Spotlight.ready && text.trim() !== "")
+            return "spotlight";
+
         return "apps";
     }
 
@@ -49,14 +52,45 @@ StyledListView {
             return Schemes.query(text);
         case "variant":
             return M3Variants.query(text);
+        case "spotlight":
+            return Spotlight.items;
         default:
             return Apps.search(text);
         }
     }
 
+    // Spotlight rows: the engine owns the selection (it keeps the item's id across republishes, so a row that arms itself
+    // or is removed doesn't send the selection back to row 0). Every other list starts at row 0 whenever its values change.
+    // Decided from displayText itself, never from the displayState binding: ScriptModel.onValuesChanged fires while the
+    // displayText change is still propagating, so displayState can still hold the previous state at that moment.
+    function spotlightShown(): bool {
+        return stateForText(displayText) === "spotlight";
+    }
+
+    function followEngine(): void {
+        if (spotlightShown()) {
+            if (currentIndex !== Spotlight.selected)
+                currentIndex = Spotlight.selected;
+        } else {
+            currentIndex = 0;
+        }
+    }
+
+    // Deferred: while the model updates, the ListView shifts currentIndex by itself (rows inserted or removed above it);
+    // by the time this runs followEngine() has put it back on the engine's choice, so only a real move (arrow keys) differs.
+    function reportMove(): void {
+        if (spotlightShown() && currentIndex >= 0 && currentIndex !== Spotlight.selected)
+            Spotlight.select(currentIndex);
+    }
+
     model: ScriptModel {
         values: root.resultsForText(root.displayText)
-        onValuesChanged: root.currentIndex = 0
+        onValuesChanged: root.followEngine()
+    }
+
+    onCurrentIndexChanged: {
+        if (spotlightShown())
+            Qt.callLater(reportMove);
     }
 
     spacing: Tokens.spacing.small
@@ -125,6 +159,13 @@ StyledListView {
 
             PropertyChanges {
                 root.delegate: variantItem
+            }
+        },
+        State {
+            name: "spotlight"
+
+            PropertyChanges {
+                root.delegate: spotlightItem
             }
         }
     ]
@@ -285,6 +326,24 @@ StyledListView {
         VariantItem {
             list: root
         }
+    }
+
+    Component {
+        id: spotlightItem
+
+        SpotlightItem {
+            screenState: root.screenState
+        }
+    }
+
+    // The engine settles `selected` after it publishes the rows (values can change first)
+    Connections {
+        function onSelectedChanged() {
+            if (root.spotlightShown())
+                root.followEngine();
+        }
+
+        target: Spotlight
     }
 
     Connections {

@@ -50,39 +50,36 @@ PathView {
         readonly property string search: root.search.text.split(" ").slice(1).join(" ")
 
         values: WallMeta.available ? WallMeta.query(search) : Wallpapers.query(search)
-        // Izuulo/caelestia: more Wallhaven results (page 2+) keep the place in the strip
-        onValuesChanged: if (WallMeta.tab === "wallhaven" ? Wallhaven.page <= 1 : WallMeta.tab !== "workshop" || Workshop.page <= 1)
-            root.currentIndex = search ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent)
+        // Izuulo/caelestia: only a new search / tab (or the first fill) recentres on the applied wallpaper. A deletion,
+        // a favourite toggle or the daemon's list arriving keeps the view where it is (PathView already shifts the
+        // index so the same wallpaper stays centred, or the next one slides in when the centred one is deleted).
+        property string lastKey: ""
+        property int lastCount: 0
+
+        onValuesChanged: {
+            const key = `${search}\u0000${WallMeta.tab}\u0000${WallMeta.available}`;
+            const keep = key === lastKey && lastCount > 0 && values.length > 0;
+            lastKey = key;
+            lastCount = values.length;
+            if (keep) {
+                if (root.currentIndex < 0 || root.currentIndex >= values.length)
+                    root.currentIndex = Math.max(0, Math.min(root.currentIndex, values.length - 1));
+                return;
+            }
+            // the Recent tab starts on its newest, everything else on the applied wallpaper
+            root.currentIndex = search || WallMeta.tab === "recent" ? 0 : values.findIndex(w => w.path === Wallpapers.actualCurrent);
+        }
     }
 
-    Component.onCompleted: currentIndex = scriptModel.values.findIndex(w => w.path === Wallpapers.actualCurrent)
+    Component.onCompleted: {
+        currentIndex = WallMeta.tab === "recent" ? 0 : scriptModel.values.findIndex(w => w.path === Wallpapers.actualCurrent);
+        WallMeta.refresh(); // Izuulo/caelestia: pick up what skwd-daemon has learnt since (new videos, tags, favourites)
+    }
     Component.onDestruction: Wallpapers.stopPreview()
 
     onCurrentItemChanged: {
-        if (currentItem && !(currentItem as WallpaperItem).remote)
+        if (currentItem)
             Wallpapers.preview((currentItem as WallpaperItem).modelData.path);
-    }
-
-    // Izuulo/caelestia: the Wallhaven / Workshop tab searches with the launcher's text and loads more near the end
-    onCurrentIndexChanged: if (currentIndex >= count - 3) {
-        if (WallMeta.tab === "wallhaven")
-            Wallhaven.loadMore();
-        else if (WallMeta.tab === "workshop")
-            Workshop.loadMore();
-    }
-
-    Binding {
-        target: Wallhaven
-        property: "query"
-        value: scriptModel.search
-        when: WallMeta.tab === "wallhaven"
-    }
-
-    Binding {
-        target: Workshop
-        property: "query"
-        value: scriptModel.search
-        when: WallMeta.tab === "workshop"
     }
 
     implicitWidth: Math.min(numItems, count) * itemWidth

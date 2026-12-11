@@ -61,8 +61,8 @@ Item {
         asynchronous: true
 
         sourceComponent: StyledRect {
-            color: Colours.tPalette.m3surfaceContainerHigh
-            radius: Tokens.rounding.large
+            color: "transparent"
+            radius: Tokens.rounding.medium
 
             implicitWidth: minuteMetrics.tightBoundingRect.width
             implicitHeight: amPmMetrics.tightBoundingRect.height + Tokens.padding.large * 2

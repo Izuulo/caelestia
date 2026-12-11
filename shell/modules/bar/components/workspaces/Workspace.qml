@@ -84,24 +84,33 @@ Item {
         }
     }
 
+    // Our look: a workspace with windows shows only their icons (no shape above them);
+    // an empty one is an open circle.
     Component {
         id: shapeComponent
 
-        MaterialShape {
-            implicitSize: Tokens.sizes.bar.innerWidth - Tokens.padding.small
+        Item {
+            implicitWidth: Tokens.sizes.bar.innerWidth - Tokens.padding.small
+            implicitHeight: implicitWidth
 
-            color: root.fgColour
-            scale: root.focused ? 2 / 3 : root.isOccupied ? 1 / 3 : 1 / 4
+            Rectangle {
+                anchors.centerIn: parent
+                width: Math.round(Tokens.sizes.bar.innerWidth / 3)
+                height: width
+                radius: width / 2
+                color: "transparent"
+                border.width: 2
+                border.color: root.fgColour
 
-            animationEasing: Tokens.anim.expressiveDefaultSpatial
-            animationDuration: Tokens.anim.durations.expressiveDefaultSpatial * Tokens.anim.durations.scale
+                scale: root.focused ? 1.15 : 1
 
-            Behavior on color {
-                CAnim {}
-            }
+                Behavior on border.color {
+                    CAnim {}
+                }
 
-            Behavior on scale {
-                Anim {}
+                Behavior on scale {
+                    Anim {}
+                }
             }
         }
     }
@@ -181,8 +190,11 @@ Item {
         Loader {
             id: indicator
 
+            readonly property bool hidden: root.displayType === BarWorkspaceDisplay.Shapes && root.hasWindows
+
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
-            Layout.preferredHeight: Tokens.sizes.bar.innerWidth - Tokens.padding.small
+            Layout.preferredHeight: hidden ? 0 : Tokens.sizes.bar.innerWidth - Tokens.padding.small
+            visible: !hidden
             sourceComponent: {
                 if (root.displayType === BarWorkspaceDisplay.Icons)
                     return iconLoaderComponent;
@@ -200,7 +212,7 @@ Item {
             asynchronous: true
 
             Layout.fillWidth: true
-            Layout.topMargin: -Tokens.spacing.extraSmall / 2
+            Layout.topMargin: indicator.hidden ? 0 : -Tokens.spacing.extraSmall / 2
             Layout.preferredHeight: root.hasWindows && item ? (item as LazyListView).layoutHeight : 0
 
             visible: active

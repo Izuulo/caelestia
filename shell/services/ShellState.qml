@@ -8,6 +8,8 @@ import qs.services
 
 Singleton {
     property ShellRoot shellRoot
+    // Izuulo/caelestia: text the launcher's search takes when it opens (IPC `launcher open|wallpaper`); consumed by Content.qml
+    property string launcherPrefill
 
     function anySidebarOpen(): bool {
         return states.instances.some(s => s.sidebar);

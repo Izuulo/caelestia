@@ -1,7 +1,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import Caelestia.Config
+import Caelestia.Images
 import Caelestia.I18n
 import qs.components
 import qs.components.filedialog
@@ -12,16 +14,27 @@ import qs.utils
 Item {
     id: root
 
+    clip: true // a picture drawn at its own size and slid (see `crop` below) must not spill over the screen
+
     property string source: Wallpapers.current
     property CachingImage current
     property bool completed
+    readonly property string screenName: (QsWindow.window as QsWindow)?.screen?.name ?? ""
+
+    // Izuulo/caelestia: wallfx's subject-aware window of the current picture on this screen (Wallpapers.crops), or null.
+    // Read once when the picture is created and kept: wallfx rewrites the file for the NEXT picture while this one is
+    // still on screen, and a picture that reloaded then would blink.
+    function cropNow(): var {
+        return source ? Wallpapers.cropFor(source, screenName, width, height) : null;
+    }
 
     onSourceChanged: {
         if (!source)
             current = null;
         else
             current = imgComp.createObject(this, {
-                path: source
+                path: source,
+                crop: cropNow()
             });
     }
 
@@ -29,7 +42,8 @@ Item {
         if (source)
             Qt.callLater(() => {
                 current = imgComp.createObject(this, {
-                    path: source
+                    path: source,
+                    crop: cropNow()
                 });
                 completed = true;
             });
@@ -107,7 +121,16 @@ Item {
         CachingImage {
             id: img
 
-            anchors.fill: parent
+            // Izuulo/caelestia: wallfx's subject-aware crop, [x, y, w, h] of the picture (root.cropNow, fixed at creation).
+            // The picture is drawn at the size that covers the screen, slid so that window is in view: the same pixels
+            // wallfx's transition ended on. No window for this screen: the cached centred crop, as upstream.
+            property var crop: null
+
+            x: crop ? -crop[0] * width : 0
+            y: crop ? -crop[1] * height : 0
+            width: crop ? root.width / crop[2] : root.width
+            height: crop ? root.height / crop[3] : root.height
+            source: crop ? "file://" + path : IUtils.urlForPath(path, fillMode)
 
             opacity: 0
 

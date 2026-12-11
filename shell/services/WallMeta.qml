@@ -2,13 +2,15 @@ pragma Singleton
 
 // Izuulo/caelestia: yomichi's wallpaper data for the >wallpaper strip (rice piece 3, step 1).
 // Reads skwd-daemon (`skwd wall list`: type, tags, colour bucket, favourite, thumbnails) and filters by
-// tab (all / static / video / we / wallhaven / workshop / fav), colour bucket (0-11 hues, 12 = grey) and search words (names + tags).
+// tab (all / static / animated / recent) and search words (names, tags, colour names, fav); see utils/scripts/wallsearch.js.
 // Without skwd-daemon `available` stays false and the strip shows Caelestia's own list, unfiltered.
 
+import "../utils/scripts/wallsearch.js" as WallSearch
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.utils
 
 Singleton {
     id: root
@@ -16,9 +18,13 @@ Singleton {
     property bool available: false
     property var meta: ({}) // file name / Workshop id -> skwd entry
     property var extras: [] // videos and Wallpaper Engine scenes (not in Caelestia's file list)
+    // Workshop id -> {title, tags} from the item's project.json. skwd names a Workshop item by its id, so without this
+    // a scene is labelled "3509516240" and a search for a word in its title ("asa") can't find it.
+    property var weTitles: ({})
 
     property string tab: "all"
-    property int colour: -1
+    property int recentHours: 24 // the Recent tab only shows what came in within this many hours
+    property string remote: "" // the download window is open on this source: "wallhaven" | "workshop" (DownloadBrowser sets it)
 
     // Strip entries: plain objects with path (what CachingImage shows), relativePath (label), file (picture to
     // apply), type, tags, favourite, key (skwd name).
@@ -36,22 +42,36 @@ Singleton {
                 tags: m ? m.tags : [],
                 bucket: m ? m.bucket : -1,
                 favourite: m ? m.favourite : false,
-                uses: m ? m.uses : 0
+                uses: m ? m.uses : 0,
+                mtime: m ? m.mtime : 0
             });
         }
         return out.concat(extras);
+    }
+
+    // An engine entry with its Workshop title as the label (searched and shown) and project.json's tags added.
+    function withTitle(e: var): var {
+        const t = e.type === "we" ? weTitles[e.weId] : null;
+        if (!t)
+            return e;
+        return Object.assign({}, e, {
+            relativePath: t.title || e.relativePath,
+            tags: e.tags.concat(t.tags.filter(x => !e.tags.includes(x)))
+        });
     }
 
     function bucketOf(hue: int): int {
         return hue === 99 ? 12 : hue;
     }
 
-    // The Wallhaven tab: wallhaven.cc results (Wallhaven.qml runs the search; the colour dot goes along).
+    // The Wallhaven tab: wallhaven.cc results (Wallhaven.qml runs the search).
     // Only the results shape the model: download state is read per thumbnail, so a download doesn't rebuild the strip.
     readonly property var wallhavenEntries: Wallhaven.results.map(r => ({
                 path: r.thumb,
                 full: r.full,
-                relativePath: [r.resolution, r.category].filter(x => x).join(" · "),
+                relativePath: "", // no resolution / category label under the thumbnail
+                resolution: r.resolution,
+                stats: r,
                 key: r.id,
                 type: "wallhaven",
                 tags: [],
@@ -66,6 +86,8 @@ Singleton {
                 relativePath: [r.title, r.kind, r.favourites ? Workshop.count(r.favourites) + " ♥" : ""].filter(x => x).join(" · "),
                 key: r.id,
                 size: r.size,
+                title: r.title,
+                stats: r,
                 type: "workshop",
                 tags: r.tags,
                 bucket: -1,
@@ -80,35 +102,19 @@ Singleton {
     Binding {
         target: Workshop
         property: "wanted"
-        value: root.tab === "workshop"
+        value: root.remote === "workshop"
     }
 
     Binding {
         target: Wallhaven
         property: "wanted"
-        value: root.tab === "wallhaven"
-    }
-
-    Binding {
-        target: Wallhaven
-        property: "colour"
-        value: root.colour
+        value: root.remote === "wallhaven"
     }
 
     function query(search: string): var {
-        if (tab === "wallhaven")
-            return wallhavenEntries;
-        if (tab === "workshop")
-            return workshopEntries;
-        const words = search.toLowerCase().split(/\s+/).filter(w => w);
-        return entries.filter(e => {
-            if (tab === "fav" ? !e.favourite : tab !== "all" && e.type !== tab)
-                return false;
-            if (colour >= 0 && e.bucket !== colour)
-                return false;
-            const hay = (e.relativePath + " " + e.tags.join(" ")).toLowerCase();
-            return words.every(w => hay.includes(w));
-        });
+        const parsed = WallSearch.parse(search);
+        const found = entries.filter(e => WallSearch.matches(e, parsed, tab));
+        return tab === "recent" ? WallSearch.recent(found, 40, Date.now() / 1000 - recentHours * 3600) : found;
     }
 
     // Pictures and videos go to Caelestia through yomichi's wallfx: its outline transition plays on its own layer
@@ -157,6 +163,21 @@ Singleton {
         }
     }
 
+    // A Wallhaven / Workshop entry: "local" (it's in the folder), "downloading" (queued too), "error", or "" (not here yet).
+    // Reads the services' maps, so a binding that calls this updates as downloads progress.
+    function remoteState(entry: var): string {
+        const k = entry.key;
+        if (entry.type === "workshop") {
+            const s = Workshop.status[k] ?? "";
+            return Workshop.local[k] || s === "done" ? "local" : s === "queued" || s === "downloading" ? "downloading" : s === "error" || s === "auth_error" ? "error" : "";
+        }
+        return Wallhaven.local[k] ? "local" : Wallhaven.status[k] ?? "";
+    }
+
+    function remoteProgress(entry: var): real {
+        return (entry.type === "workshop" ? Workshop.progress : Wallhaven.progress)[entry.key] ?? 0;
+    }
+
     function toggleFavourite(entry: var): void {
         const fav = !entry.favourite;
         favProc.command = ["skwd", "wall", "set_favourite", JSON.stringify({
@@ -172,8 +193,46 @@ Singleton {
         metaChanged();
     }
 
+    // Permanently deletes a wallpaper from disk (the picture, the video file, or the Workshop item's folder) and
+    // tells skwd-daemon to forget it. Not recoverable from the Trash. Remote results (Wallhaven / Workshop) can't be deleted.
+    function remove(entry: var): bool {
+        const type = entry.type ?? "static";
+        let target = "";
+        if (type === "static")
+            target = entry.path ?? "";
+        else if (type === "video")
+            target = entry.file ?? "";
+        else if (type === "we")
+            target = /^[0-9]+$/.test(entry.weId ?? "") ? `${Workshop.weDir.replace(/\/+$/, "")}/${entry.weId}` : "";
+        if (!target || target.charAt(0) !== "/" || target === "/" || delProc.running)
+            return false;
+        // a plain wallpaper must live in the wallpaper folder; nothing else is ever removed by path
+        if (type === "static" && !target.startsWith(Paths.wallsdir + "/"))
+            return false;
+        delProc.command = ["sh", "-c", `if [ "$3" = we ]; then rm -rf -- "$1"; else rm -f -- "$1"; fi
+skwd wall delete "$2" >/dev/null 2>&1; true`, "sh", target, JSON.stringify(type === "we" ? {
+                name: entry.key,
+                type,
+                we_id: entry.weId
+            } : {
+                name: entry.key,
+                type
+            }), type];
+        // gone from the strip at once; the daemon's list and the file watcher catch up behind it
+        extras = extras.filter(e => e.key !== entry.key || e.type !== type);
+        delProc.running = true;
+        return true;
+    }
+
+    Process {
+        id: delProc
+
+        onExited: root.refresh()
+    }
+
     function refresh(): void {
         listProc.running = true;
+        titleProc.running = true;
     }
 
     Component.onCompleted: refresh()
@@ -241,22 +300,24 @@ Singleton {
                         tags,
                         bucket: root.bucketOf(w.hue ?? 99),
                         favourite: !!w.favourite,
-                        uses: w.apply_count ?? 0
+                        uses: w.apply_count ?? 0,
+                        mtime: w.mtime ?? 0 // when it landed in the folder (seconds): the Recent tab
                     };
                     meta[w.name] = m;
                     if (w.type === "video" || w.type === "we")
-                        extras.push({
+                        extras.push(root.withTitle({
                             path: w.thumb || w.thumb_sm,
                             file: w.video_file || "",
-                            relativePath: (w.type === "we" ? "Engine" : "Video") + (tags.length ? " · " + tags.slice(0, 2).join(", ") : ""),
+                            relativePath: w.name, // the title (the badge says video / scene); searched like the tags
                             key: w.name,
                             weId: w.we_id || "",
                             type: w.type,
                             tags,
                             bucket: m.bucket,
                             favourite: m.favourite,
-                            uses: m.uses
-                        });
+                            uses: m.uses,
+                            mtime: m.mtime
+                        }));
                 }
                 root.meta = meta;
                 root.extras = extras;
@@ -269,6 +330,33 @@ Singleton {
             if (code !== 0) {
                 root.available = false;
                 Wallpapers.previewPicture = true;
+            }
+        }
+    }
+
+    // Titles and tags of the downloaded Workshop items (their project.json).
+    Process {
+        id: titleProc
+
+        command: ["python3", "-c", `import json,os,sys
+d=sys.argv[1];out={}
+for n in os.listdir(d):
+    try:
+        j=json.load(open(os.path.join(d,n,'project.json'),encoding='utf-8-sig'))
+        out[n]={'title':str(j.get('title') or ''),'tags':[str(t).lower() for t in (j.get('tags') or [])]}
+    except Exception:
+        pass
+print(json.dumps(out))`, Workshop.weDir]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let titles;
+                try {
+                    titles = JSON.parse(text);
+                } catch (e) {
+                    return;
+                }
+                root.weTitles = titles;
+                root.extras = root.extras.map(e => root.withTitle(e));
             }
         }
     }

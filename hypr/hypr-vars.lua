@@ -9,8 +9,8 @@ return {
     activeWindowBorderColour   = "rgba(" .. scheme.primary .. "ff)",
     inactiveWindowBorderColour = "rgba(" .. scheme.onSurfaceVariant .. "11)",
     windowOpacity              = 0.92,     -- apps without their own glass; kitty does its own (hypr-user.lua)
-    blurSize                   = 10,
-    blurPasses                 = 3,
+    blurSize                   = 6,
+    blurPasses                 = 2,
 
     terminal     = "kitty",
     browser      = "brave --password-store=kwallet6",

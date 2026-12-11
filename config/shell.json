@@ -1,12 +1,83 @@
 {
     "appearance": {
         "transparency": {
+            "base": 0.5,
             "enabled": true,
-            "base": 0.65,
             "layers": 0.4
         }
     },
+    "bar": {
+        "entries": [
+            {
+                "enabled": false,
+                "id": "logo"
+            },
+            {
+                "enabled": true,
+                "id": "workspaces"
+            },
+            {
+                "enabled": true,
+                "id": "spacer"
+            },
+            {
+                "enabled": false,
+                "id": "activeWindow"
+            },
+            {
+                "enabled": true,
+                "id": "spacer"
+            },
+            {
+                "enabled": false,
+                "id": "tray"
+            },
+            {
+                "enabled": true,
+                "id": "claudeLimits"
+            },
+            {
+                "enabled": true,
+                "id": "clock"
+            },
+            {
+                "enabled": true,
+                "id": "statusIcons"
+            },
+            {
+                "enabled": false,
+                "id": "power"
+            }
+        ],
+        "excludedScreens": [
+            "DP-1"
+        ]
+    },
+    "general": {
+        "apps": {
+            "explorer": [
+                "/home/finnritter/.local/bin/luciole"
+            ],
+            "terminal": [
+                "kitty"
+            ]
+        }
+    },
+    "launcher": {
+        "favouriteApps": [
+            "^kitty$",
+            "^brave-browser$",
+            "^dev.zed.Zed$",
+            "^dev.noctalia.luciole$",
+            "^spotify-launcher$",
+            "^discord$",
+            "^steam$",
+            "^obsidian$",
+            "^tankobon$",
+            "^lumen$"
+        ]
+    },
     "services": {
-        "smartScheme": false
+        "smartScheme": true
     }
 }
