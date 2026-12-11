@@ -90,6 +90,10 @@ hl.window_rule({ name = "brave-media-opaque", match = { class = "^(brave-browser
 hl.window_rule({ name = "pip-opaque", match = { title = "Picture(-| )in(-| )[Pp]icture" }, opacity = "1.0 override" })
 -- Tankobon (anime/manga viewer) is all video and pages: no glass at all, or the wallpaper shows through the picture.
 hl.window_rule({ name = "tankobon-opaque", match = { class = "^tankobon$" }, opacity = "1.0 override" })
+-- wallfx renders a Wallpaper Engine scene to a still (`linux-wallpaperengine --window ... --screenshot`, shell/wallpicker/wallfx/wallfx)
+-- before the outline plays over it. The window it needs is a throwaway: invisible (it still renders, opacity 0), no focus, no animation.
+-- "override" is needed here too, and "0.0 0.0" does not work (the rule in config/hypr/hyprland.lua is for the yomichi profile only).
+hl.window_rule({ name = "wallfx-render", match = { initial_title = "^wallpaperengine$" }, float = true, opacity = "0.0 override", no_focus = true, no_anim = true })
 hl.env("CAELESTIA_KITTY", home .. "/.config/caelestia/kitty.conf")   -- the main kitty.conf includes it: 0.65 glass
 -- Colours follow the wallpaper: Caelestia's dynamic scheme, pastel (tonalspot), light or dark by the wallpaper (bin/caelestia-look-init;
 -- the shell's smart scheme flips it to light on a light wallpaper; caelestia-tankobon-sync feeds the Tankobon app).

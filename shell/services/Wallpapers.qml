@@ -34,6 +34,25 @@ Searcher {
     property bool videoKnown: false // the flag has been read
     readonly property string videoFlagPath: `${Paths.state}/wallpaper/video`
 
+    // Izuulo/caelestia: wallfx (shell/wallpicker/wallfx) puts the subject in view on each screen: the part of the picture
+    // every screen shows, {path, screens: {DP-1: {rect: [x, y, w, h] in the picture's 0..1 space, size: [w, h] of the
+    // screen}}}. It holds only for `path`, and a screen whose size changed since gets the plain centred crop.
+    readonly property string cropsPath: `${Paths.state}/wallpaper/crops.json`
+    property var crops: ({
+            path: "",
+            screens: {}
+        })
+
+    // The window (x, y, w, h) of PATH a screen of this size shows, or null for the centred cover crop.
+    function cropFor(path: string, screen: string, width: real, height: real): var {
+        const e = crops.path === path ? crops.screens?.[screen] : null;
+        if (!e || !Array.isArray(e.rect) || e.rect.length !== 4 || !(e.rect[2] > 0) || !(e.rect[3] > 0))
+            return null;
+        if (!e.size || Math.abs(e.size[0] - width) > 1 || Math.abs(e.size[1] - height) > 1)
+            return null;
+        return e.rect;
+    }
+
     function getCategoryFor(w: FileSystemEntry): string {
         let category = w.parentDir.slice(Paths.wallsdir.length + 1);
         if (category.includes("/"))
@@ -141,6 +160,31 @@ done; true`]);
         }
 
         target: "wallpaper"
+    }
+
+    FileView {
+        path: root.cropsPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const c = JSON.parse(text());
+                root.crops = {
+                    path: c.path ?? "",
+                    screens: c.screens ?? {}
+                };
+            } catch (e) {
+                root.crops = {
+                    path: "",
+                    screens: {}
+                };
+            }
+        }
+        onLoadFailed: root.crops = {
+            path: "",
+            screens: {}
+        }
     }
 
     FileView {
