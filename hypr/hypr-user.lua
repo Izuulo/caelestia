@@ -55,6 +55,12 @@ hl.bind("SUPER + CTRL + ALT + Y", hl.dsp.exec_cmd(dots .. " switch yomichi"))   
 -- dots switch overlay: kitty-like glass over the wallpaper, faded in and out by Hyprland (as in yomichi)
 hl.layer_rule({ match = { namespace = "dots-switch" }, blur = true, animation = "fade" })
 
+-- wallfx's transition layer animates itself: Hyprland's layer slide-in/out moved the whole wallpaper (the "jump")
+hl.layer_rule({ match = { namespace = "quickshell:wallfx" }, no_anim = true })
+-- the same for the video player / scene renderer: a closing one slid out OVER the transition (a ghost of the old wallpaper)
+hl.layer_rule({ match = { namespace = "skwd-paper.*" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "linux-wallpaperengine" }, no_anim = true })
+
 -- ## Mouse
 -- Same cursor feel as yomichi: flat acceleration (same speed at any hand speed), sensitivity 0 (-1..1; lower = slower).
 hl.config({ input = { accel_profile = "flat", sensitivity = 0 } })
