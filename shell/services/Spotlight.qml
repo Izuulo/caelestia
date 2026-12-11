@@ -5,12 +5,12 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 
-// Hosts Spotlight's engine (yomichi's shell/launcher/core/Engine.qml) for the launcher drawer. The folder comes from
-// $YOMICHI_SPOTLIGHT (hypr-user.lua sets it); without it nothing loads and the launcher is Caelestia's own.
+// Hosts Spotlight's engine (spotlight/core/Engine.qml in this repo) for the launcher drawer. The folder comes from
+// $TSUKIYO_SPOTLIGHT (hypr-user.lua sets it); without it nothing loads and the launcher is Caelestia's own.
 Singleton {
     id: root
 
-    readonly property string dir: Quickshell.env("YOMICHI_SPOTLIGHT")
+    readonly property string dir: Quickshell.env("TSUKIYO_SPOTLIGHT") || Quickshell.env("YOMICHI_SPOTLIGHT")
     property var engine: null
     readonly property bool ready: engine !== null && engine.manifests.length > 0
     readonly property var items: ready ? engine.view.items : []

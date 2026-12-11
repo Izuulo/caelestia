@@ -1,9 +1,9 @@
 #!/bin/sh
 # `qs` for the caelestia profile. Caelestia's shell needs upstream Quickshell, but the system qs (noctalia-qs)
-# runs every yomichi shell and skwd-wall, so it stays. The caelestia profile puts this folder first on Hyprland's
+# runs Spotlight and skwd-wall, so it stays. hypr-user.lua puts this folder first on Hyprland's
 # PATH (hypr-user.lua): `qs -c caelestia …` (what the caelestia CLI runs) goes to the upstream build in a private
 # prefix, everything else to the system qs, so Spotlight & co. keep talking to their own daemons.
-# Build the prefix with: dots install caelestia (config/dots/profiles/caelestia.install).
+# Build the prefix with: scripts/build-quickshell.sh
 QS_UPSTREAM=${QS_UPSTREAM:-$HOME/.local/opt/quickshell-upstream}
 SYSTEM_QS=${QS_SYSTEM:-/usr/bin/qs}
 

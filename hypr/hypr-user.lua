@@ -1,7 +1,9 @@
--- Our additions to Caelestia's Hyprland config (Caelestia loads ~/.config/caelestia/hypr-user.lua last;
--- dots links it here while the caelestia profile is active).
+-- tsukiyo's additions to Caelestia's Hyprland config (Caelestia loads ~/.config/caelestia/hypr-user.lua last;
+-- install.sh links it here).
 local home = os.getenv("HOME")
-local dots = home .. "/.local/bin/dots"
+-- The repo root, through the link install.sh makes (~/.config/caelestia/tsukiyo -> the checkout).
+local root = home .. "/.config/caelestia/tsukiyo"
+hl.env("TSUKIYO", root)
 
 -- Caelestia's shell needs upstream Quickshell; bin/qs sends `qs -c caelestia` there and everything else to the
 -- system qs (noctalia-qs). First on PATH for everything this Hyprland starts. Guarded: reloads re-run this file.
@@ -14,7 +16,7 @@ pcall(dofile, home .. "/.config/caelestia/hypr-local.lua")
 
 -- Caelestia's execs.lua starts gnome-keyring and polkit-gnome. Both outlive Hyprland, and gnome-keyring takes
 -- org.freedesktop.secrets from KWallet: Electron apps then can't read their saved logins, in Caelestia and
--- back in yomichi. Skip them and start what yomichi starts instead (config/hypr/hyprland.lua).
+-- after logout. Skip them and start KWallet's unlock and the KDE polkit agent instead.
 local skip = { "^gnome%-keyring%-daemon", "polkit%-gnome%-authentication%-agent" }
 local exec_cmd = hl.exec_cmd
 hl.exec_cmd = function(cmd, ...)
@@ -24,19 +26,18 @@ hl.exec_cmd = function(cmd, ...)
     return exec_cmd(cmd, ...)
 end
 
--- yomichi's hypr folder (linked here by the profile): the shared keybinds and the scripts they run. Spotlight reads
--- YOMICHI_HYPR to find its spotlight-binds.lua and the shared binds for its guide (~/.config/hypr is Caelestia's here).
-local yhypr = home .. "/.config/caelestia/yomichi-hypr"
-hl.env("YOMICHI_HYPR", yhypr)
-hl.env("YOMICHI_SPOTLIGHT", home .. "/.config/quickshell/spotlight")   -- Spotlight's folder: its engine and plugins are hosted by Caelestia's launcher
+-- hypr/shared: the keybinds (binds-shared.lua) and the scripts they run. Spotlight reads TSUKIYO_HYPR to find its
+-- spotlight-binds.lua and the binds for its guide (~/.config/hypr is Caelestia's own).
+local yhypr = root .. "/hypr/shared"
+hl.env("TSUKIYO_HYPR", yhypr)
+hl.env("TSUKIYO_SPOTLIGHT", root .. "/spotlight")   -- Spotlight's folder: its engine and plugins are hosted by Caelestia's launcher
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd(dots .. " splash in")             -- "Welcome to Caelestia" until its bar is up (only right after a switch)
-    hl.exec_cmd("/usr/lib/pam_kwallet_init")      -- unlock KWallet with the login password, as in yomichi
+    hl.exec_cmd("/usr/lib/pam_kwallet_init")      -- unlock KWallet with the login password
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
 end)
 
--- The keys every profile shares (config/hypr/binds-shared.lua). They replace Caelestia's binds on the same keys;
+-- tsukiyo's keys (hypr/shared/binds-shared.lua). They replace Caelestia's binds on the same keys;
 -- Caelestia's own features on those keys moved to other keys in hypr-vars.lua.
 -- Ctrl+Super+Left/Right: the shared default steps to the next *occupied* workspace ("m+1"), which does nothing on an
 -- empty desktop, so go to workspace id +/- 1 (1-10, no wrap, empty ones included) like Caelestia's own bar does.
@@ -55,12 +56,6 @@ dofile(yhypr .. "/binds-shared.lua")({
     clipboard = "qs -c caelestia ipc call launcher open '#'",
 })
 
--- ## Session
-hl.bind("SUPER + CTRL + ALT + Y", hl.dsp.exec_cmd(dots .. " switch yomichi"))   -- back to the yomichi desktop (dots)
-
--- dots switch overlay: kitty-like glass over the wallpaper, faded in and out by Hyprland (as in yomichi)
-hl.layer_rule({ match = { namespace = "dots-switch" }, blur = true, animation = "fade" })
-
 -- wallfx's transition layer animates itself: Hyprland's layer slide-in/out moved the whole wallpaper (the "jump")
 hl.layer_rule({ match = { namespace = "quickshell:wallfx" }, no_anim = true })
 -- the same for the video player / scene renderer: a closing one slid out OVER the transition (a ghost of the old wallpaper)
@@ -68,7 +63,7 @@ hl.layer_rule({ match = { namespace = "skwd-paper.*" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "linux-wallpaperengine" }, no_anim = true })
 
 -- ## Mouse
--- Same cursor feel as yomichi: flat acceleration (same speed at any hand speed), sensitivity 0 (-1..1; lower = slower).
+-- Cursor: flat acceleration (same speed at any hand speed), sensitivity 0 (-1..1; lower = slower).
 hl.config({ input = { accel_profile = "flat", sensitivity = 0 } })
 
 -- ## Music
@@ -96,9 +91,9 @@ hl.window_rule({ name = "brave-media-opaque", match = { class = "^(brave-browser
 hl.window_rule({ name = "pip-opaque", match = { title = "Picture(-| )in(-| )[Pp]icture" }, opacity = "1.0 override" })
 -- Tankobon (anime/manga viewer) is all video and pages: no glass at all, or the wallpaper shows through the picture.
 hl.window_rule({ name = "tankobon-opaque", match = { class = "^tankobon$" }, opacity = "1.0 override" })
--- wallfx renders a Wallpaper Engine scene to a still (`linux-wallpaperengine --window ... --screenshot`, shell/wallpicker/wallfx/wallfx)
+-- wallfx renders a Wallpaper Engine scene to a still (`linux-wallpaperengine --window ... --screenshot`, wallpaper/wallfx/wallfx)
 -- before the outline plays over it. The window it needs is a throwaway: invisible (it still renders, opacity 0), no focus, no animation.
--- "override" is needed here too, and "0.0 0.0" does not work (the rule in config/hypr/hyprland.lua is for the yomichi profile only).
+-- "override" is needed here too, and "0.0 0.0" does not work .
 hl.window_rule({ name = "wallfx-render", match = { initial_title = "^wallpaperengine$" }, float = true, opacity = "0.0 override", no_focus = true, no_anim = true })
 hl.env("CAELESTIA_KITTY", home .. "/.config/caelestia/kitty.conf")   -- the main kitty.conf includes it: 0.65 glass
 -- Colours follow the wallpaper: Caelestia's dynamic scheme, pastel (tonalspot), light or dark by the wallpaper (bin/caelestia-look-init;

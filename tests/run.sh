@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# Checks for this repo: the shell loads with upstream Quickshell, and no personal details are committed.
+# tsukiyo's checks: Caelestia's shell loads with upstream Quickshell, its Hyprland starts no second keyring or polkit
+# agent, the JS tests pass, and no personal details are committed.
 set -u
 R=$(cd "$(dirname "$0")/.." && pwd); fail=0
 "$R/checks/check-shell.sh" || fail=1
-node --test "$R"/tests/*.test.mjs >/dev/null || { echo "node tests failed: node --test tests/*.test.mjs"; fail=1; }
-if git -C "$R" grep -nE '/home/[a-z]|@gmail\.|192\.168\.' -- ':!shell' ':!tests/run.sh'; then
+"$R/checks/check-execs.sh" || fail=1
+node --test "$R"/tests/*.test.mjs "$R"/spotlight/tests/*.test.mjs >/dev/null 2>&1 \
+  || { echo "node tests failed: node --test tests/*.test.mjs spotlight/tests/*.test.mjs"; fail=1; }
+# Personal details: e-mail addresses and LAN addresses. Upstream code (shell/) and third-party shaders are skipped;
+# config/shell.json names the file manager by full path because ~/.local/bin isn't on Hyprland's PATH.
+if git -C "$R" grep -nIE '@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]' -- ':!shell' ':!config/cava/shaders' ':!tests/run.sh' \
+     ':!spotlight/tests' ':!spotlight/plugins/*/tests'; then
     echo "personal details committed"; fail=1
 fi
-[ $fail -eq 0 ] && echo "caelestia: ok"
+[ $fail -eq 0 ] && echo "tsukiyo: ok"
 exit $fail

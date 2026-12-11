@@ -6,7 +6,7 @@ Luciole has no idea what the desktop's light/dark mode is. Its `color_scheme = "
 Caelestia it stayed dark whatever `tm mode` said. This writes [colors] from Caelestia's current scheme (the CLI exports
 the colours of the current mode as SCHEME_COLOURS), so Luciole flips with the desktop. It live-reloads the file.
 Same role choices as themes/matugen/templates/luciole-colors.toml. Alpha suffixes need the patched Luciole
-(~/yomichi/external/luciole, branch kitty-glass). Run by hand (no env): reads ~/.local/state/caelestia/scheme.json."""
+(noctalia-dev/luciole, branch kitty-glass). Run by hand (no env): reads ~/.local/state/caelestia/scheme.json."""
 import json, os, sys, tempfile
 
 state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
@@ -40,7 +40,7 @@ except (OSError, KeyError, ValueError, AttributeError):
 out = os.path.join(cfg, "luciole", "colors.toml")
 if not os.path.isdir(os.path.dirname(out)):
     sys.exit(0)   # Luciole isn't set up
-out = os.path.realpath(out)   # ~/.config/luciole is a symlink into yomichi: replace the real file, not the link
+out = os.path.realpath(out)   # ~/.config/luciole is a symlink into this repo: replace the real file, not the link
 body = "".join(f'{k} = "{v}"\n' + ("\n" if k in ("on_primary_container", "on_tertiary_container", "on_error_container",
                                                   "on_surface_variant", "on_hover") else "") for k, v in roles.items())
 data = (f"# Written by Caelestia's theme post-hook (bin/caelestia-luciole-sync), {mode} mode. Luciole live-reloads this file.\n"

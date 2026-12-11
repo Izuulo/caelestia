@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run when Caelestia's Hyprland starts (hypr-user.lua). The look: Caelestia's dynamic scheme (colours from the
 # wallpaper), pastel (tonalspot), light or dark by the wallpaper (shell.json: services.smartScheme true). A dynamic scheme needs a
-# wallpaper first, so on the very first start Caelestia takes yomichi's current one. It goes through the shell (IPC)
+# wallpaper first, so on the very first start Caelestia takes the current one. It goes through the shell (IPC)
 # so the shell shows it at once; the shell runs `caelestia wallpaper -f … --no-smart` itself.
 PATH=$(dirname "$0"):$PATH   # our qs wrapper: `qs -c caelestia` = upstream Quickshell
 st=${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper/path.txt

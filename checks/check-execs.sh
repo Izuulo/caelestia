@@ -1,12 +1,19 @@
 #!/bin/sh
-# dots preflight for the caelestia profile: what its Hyprland would start (check-execs.lua), plus a grep of
+# Preflight: what tsukiyo's Hyprland would start (check-execs.lua), plus a grep of
 # its config tree for secret-service or polkit starters that don't go through hl.exec_cmd (exec-once lines,
 # scripts, units), which our skip-list in hypr-user.lua can't catch. Never touches the running session.
-D=${DOTS_HOME:-$HOME/.local/share/dots}/caelestia
-Y=${YOMICHI:-$HOME/yomichi}
+D=${CAELESTIA_DOTS:-$HOME/.local/share/tsukiyo/caelestia-dots}
+R=$(cd "$(dirname "$0")/.." && pwd)
+[ -d "$D/hypr" ] || { echo "no Caelestia dots in $D (./install.sh)"; exit 1; }
 sb=$(mktemp -d) || exit 1
 trap 'rm -rf "$sb"' EXIT
-DOTS_HOME=${D%/caelestia} "$Y/bin/dots" sandbox caelestia "$sb" || exit 1   # the profile's links, as a switch makes them
+# a throwaway $HOME with the links install.sh makes
+mkdir -p "$sb/.config/caelestia"
+ln -s "$D/hypr" "$sb/.config/hypr"
+for f in hypr-user hypr-vars; do ln -s "$R/hypr/$f.lua" "$sb/.config/caelestia/$f.lua"; done
+[ -f "$R/hypr/local.lua" ] && ln -s "$R/hypr/local.lua" "$sb/.config/caelestia/hypr-local.lua"
+ln -s "$R/bin" "$sb/.config/caelestia/bin"
+ln -s "$R" "$sb/.config/caelestia/tsukiyo"
 lua=$(command -v lua5.4 || command -v lua) || { echo "no lua interpreter"; exit 1; }
 HOME=$sb "$lua" "$(dirname "$0")/check-execs.lua" || exit 1
 # Anything else that could start one. The two hl.exec_cmd lines in execs.lua are known and skipped by hypr-user.lua.

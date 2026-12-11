@@ -1,0 +1,1409 @@
+#!/usr/bin/env python3
+"""wallfx — the maps behind skwd-wall's wallpaper transition (WallpaperFx.qml).
+
+Ported from pocket-dots by diegoMalagrida (GPL-3.0, see LICENSE in this folder):
+https://github.com/diegoMalagrida/pocket-dots (home/.local/bin/wallfx @ f1480297).
+Changes: English only, CUDA instead of OpenVINO, skwd-wall's wallpaper folder,
+transition colours taken from the image instead of pywal, the `apply` command
+that skwd-wall calls instead of applying a wallpaper itself, and one
+transition only: the outline (pocket-dots' contagion is gone).
+
+A transition is a shader that, pixel by pixel, decides WHEN the new wallpaper
+arrives. That "when" is a map; this script makes the maps.
+
+  OUTLINE. The subject is cut out of the NEW wallpaper (BiRefNet via rembg);
+  the map says how far each pixel is from its silhouette, where along the
+  outline each point is (so the line is drawn like a pen stroke), and in what
+  order the rest arrives. Cached per image. Every wallpaper gets one: when the
+  cut-out finds no clear subject, the picture's own strongest shape is
+  outlined instead (and failing that, a blob in the middle).
+
+  VIDEOS. The transition plays on the video's first frame (awww shows that
+  frame underneath), then the video itself goes to skwd-daemon; it starts on
+  that same frame, so the hand-over can't be seen.
+
+    wallfx apply [--extra JSON] FILE [OUTPUT...]   change the wallpaper (image or video) with the
+                                   transition (what skwd-wall calls; --extra: more wall.apply params,
+                                   e.g. neighbors/screens/outputs_audio)
+    wallfx choose IMG              "perfil <map> <line>"
+    wallfx perfil IMG [--force]    IMG's outline maps
+    wallfx frame VIDEO             the video's first frame (png, cached)
+    wallfx warm [DIR]              precompute the outline maps of a folder
+    wallfx colors IMG              "<ember> <ink>" for IMG
+    wallfx daemon-apply [--extra JSON] FILE [OUTPUT...]   plain skwd-daemon apply, no transition
+    wallfx caelestia-set [--extra JSON] FILE   plain Caelestia wallpaper change (its `wallpaper set`
+                                   IPC; a video: first frame + videoOn + skwd-daemon plays it)
+
+  CAELESTIA. Under the Caelestia shell (WALLFX_TARGET=caelestia, or a running
+  `qs -c caelestia`), `apply` plays the same outline on wallfx's layer (Bottom,
+  above Caelestia's Background layer) and switches Caelestia underneath through
+  its IPC; awww is left alone. A video plays the outline on its first frame;
+  under it the frame becomes Caelestia's picture (colours follow), skwd-daemon
+  starts the video, and Caelestia stops drawing its picture (`wallpaper
+  videoOn`). A Wallpaper Engine scene (--extra '{"_we": ID}', FILE = a still
+  to fall back on) does the same on its Workshop preview. No maps, or
+  anything unexpected, is a plain change. A plain picture is also given a window per screen on
+  the subject (crops, see `_crop_rect`): passed to the transition in EXTRA and to Caelestia in
+  its crops.json, so both draw the same part of the picture. The windows slide away first and come back
+  when it has played (`_windows_away`; WALLFX_HIDE_WINDOWS=0 turns that off).
+    wallfx windows-show [SPEC]     bring back windows a change slid away (normally automatic; the spec is kept in
+                                   ~/.cache/wallfx/hidden-windows)
+    wallfx install                 set up the cut-out venv (CUDA, a few GB)
+
+The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime-gpu +
+opencv); without it there is no transition, just a plain apply.
+"""
+import hashlib
+import heapq
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+HERE = os.path.dirname(os.path.realpath(__file__))
+CACHE = os.path.join(HOME, ".cache", "wallfx")
+# One word: where the current change is. The fx instance writes its phase
+# (loading/run/held/fadeout/idle); `apply` writes "preparing" while it gets the
+# maps ready and "skip" when it hands over to a plain apply. The picker watches
+# it to keep the windows away until the transition has played.
+STATE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "skwd-wallfx.state")
+VENV = os.path.join(HOME, ".local", "share", "wallfx")
+VENV_PY = os.path.join(VENV, "venv", "bin", "python")
+FX_SHELL = os.path.join(HERE, "shell.qml")
+
+FIELD_MAX = 1280    # long side of an outline map
+SD_RANGE = 16.0     # signed distance stored in +-16 map px around the outline
+WIDE = 48.0         # wide outside distance, in map px
+IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp")
+VIDEO_EXTS = (".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v")
+
+
+def _walls_dir():
+    """skwd-wall's wallpaper folder (paths.wallpaper in its config)."""
+    try:
+        with open(os.path.join(HOME, ".config", "skwd-wall", "config.json"), encoding="utf-8") as f:
+            p = (json.load(f).get("paths") or {}).get("wallpaper")
+        if p:
+            return os.path.expanduser(p)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return os.path.join(HOME, "Pictures", "Wallpapers")
+
+
+def _reexec_in_venv():
+    """The cut-out lives in its own venv. If this python lacks it, hand over."""
+    if os.path.realpath(sys.executable) != os.path.realpath(VENV_PY) and os.path.exists(VENV_PY) \
+            and not os.environ.get("WALLFX_IN_VENV"):
+        os.environ["WALLFX_IN_VENV"] = "1"
+        os.execv(VENV_PY, [VENV_PY, os.path.abspath(__file__), *sys.argv[1:]])
+
+
+# ───────────────────────────── helpers ─────────────────────────────
+
+def _value_noise(rng, w, h, scale):
+    import numpy as np
+    nx, ny = int(w / scale) + 3, int(h / scale) + 3
+    lat = rng.random((ny, nx))
+    xs = np.arange(w) / scale
+    ys = np.arange(h) / scale
+    ix, iy = xs.astype(int), ys.astype(int)
+    fx, fy = xs - ix, ys - iy
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    top = lat[iy][:, ix] * (1 - fx) + lat[iy][:, ix + 1] * fx
+    bot = lat[iy + 1][:, ix] * (1 - fx) + lat[iy + 1][:, ix + 1] * fx
+    return top * (1 - fy)[:, None] + bot * fy[:, None]
+
+
+def _rgb16(v, extra=None):
+    """A 0..1 field as 16 bits in G (high) and B (low), so that R stays free.
+    No alpha channel on purpose: Qt premultiplies textures that have one and
+    would wreck the numbers."""
+    import numpy as np
+    q = np.clip(v * 65535.0 + 0.5, 0, 65535).astype(np.uint16)
+    rgb = np.zeros(v.shape + (3,), np.uint8)
+    if extra is not None:
+        rgb[..., 0] = extra
+    rgb[..., 1] = q >> 8
+    rgb[..., 2] = q & 255
+    return rgb
+
+
+# ───────────────────────────── outline ─────────────────────────────
+
+def _key(img):
+    st = os.stat(img)
+    return hashlib.sha1(f"{os.path.realpath(img)}|{st.st_size}|{int(st.st_mtime)}".encode()).hexdigest()[:16]
+
+
+_session = None
+
+
+def _cutout(im):
+    """The character's mask, with BiRefNet. CUDA when onnxruntime-gpu can use
+    it (about a second per image once loaded), the CPU otherwise (8-11 s)."""
+    global _session
+    os.environ.setdefault("U2NET_HOME", os.path.join(VENV, "models"))
+    from rembg import new_session, remove
+    if _session is None:
+        import onnxruntime as ort
+        providers = ["CPUExecutionProvider"]
+        if "CUDAExecutionProvider" in ort.get_available_providers():
+            try:
+                # cuDNN/cuBLAS come from the nvidia-* pip wheels, which are not
+                # on the loader path: load them by hand.
+                ort.preload_dlls()
+                providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+            except Exception:
+                pass
+        try:
+            _session = new_session("birefnet-general-lite", providers=providers)
+        except Exception:
+            _session = new_session("birefnet-general-lite", providers=["CPUExecutionProvider"])
+    try:
+        return remove(im, session=_session, only_mask=True)
+    except Exception:
+        # CUDA can still fail at run time (a missing kernel library): CPU.
+        _session = new_session("birefnet-general-lite", providers=["CPUExecutionProvider"])
+        return remove(im, session=_session, only_mask=True)
+
+
+def _clean(b, min_area=0.002):
+    """Specks of foreground out: they would be drawn as dots all over the screen."""
+    import cv2
+    import numpy as np
+    h, w = b.shape
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(b.astype(np.uint8), connectivity=8)
+    keep = np.zeros(n, bool)
+    keep[1:] = stats[1:, cv2.CC_STAT_AREA] >= min_area * w * h
+    return keep[lab].astype(np.uint8)
+
+
+def _subject(im, m):
+    """(mask, how): what the line draws round. Always something:
+      cutout   the model's subject, when it takes part of the picture (not a
+               crumb, not almost all of it: the model calls a whole poster
+               "foreground" sometimes);
+      core     the model took nearly everything: only its surest part;
+      faint    the model found little: its strongest part, relative to itself;
+      shape    no usable cut-out: the picture's own strongest light/dark shape;
+      blob     not even that: a soft blob in the middle."""
+    import cv2
+    import numpy as np
+    w, h = im.size
+    if m is not None:
+        b = _clean(m > 0.5)
+        cover = float(b.mean())
+        if 0.008 <= cover <= 0.72:
+            return b, "cutout"
+        if cover > 0.72:
+            b = _clean(m > 0.97)
+            if 0.008 <= float(b.mean()) <= 0.72:
+                return b, "core"
+        elif m.max() > 0.15:
+            b = _clean(m >= 0.5 * float(m.max()))
+            if 0.004 <= float(b.mean()) <= 0.72:
+                return b, "faint"
+    gray = cv2.cvtColor(np.asarray(im), cv2.COLOR_RGB2GRAY)
+    gray = cv2.GaussianBlur(gray, (0, 0), max(w, h) / 150.0)
+    _, t = cv2.threshold(gray, 0, 1, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    for side in sorted((t, 1 - t), key=lambda s: float(s.mean())):   # the smaller side first
+        b = _clean(side, 0.01)
+        if 0.02 <= float(b.mean()) <= 0.6:
+            return b, "shape"
+    b = np.zeros((h, w), np.uint8)
+    cv2.ellipse(b, (w // 2, h // 2), (int(w * 0.18), int(h * 0.3)), 0, 0, 360, 1, -1)
+    return b, "blob"
+
+
+def _cached_perfil(base):
+    """The maps already made for this image, if any. A quick one (made without
+    the cut-out because it took too long) does not count: next time, cut out."""
+    try:
+        meta = json.load(open(base + ".json"))
+    except (OSError, ValueError):
+        return None
+    if meta.get("ok") and not meta.get("quick") \
+            and os.path.exists(base + "-field.png") and os.path.exists(base + "-line.png"):
+        return base + "-field.png", base + "-line.png"
+    return None
+
+
+def perfil(img, force=False, model=True):
+    """(map, line) for IMG; None only when the tools to make them are missing.
+    model=False: no cut-out (unless one is already saved), the picture's own shape."""
+    d = os.path.join(CACHE, "perfil")
+    os.makedirs(d, exist_ok=True)
+    base = os.path.join(d, _key(img))
+    meta_path = base + ".json"
+    if not force and (r := _cached_perfil(base)):
+        return r
+    try:
+        import cv2
+        import numpy as np
+        from PIL import Image
+    except ImportError:
+        return None
+
+    # One cut-out per wallpaper at a time: the picker's warm-up and a
+    # change waiting for this same new wallpaper can meet here, and the
+    # second one just waits for the first and reads its result.
+    import fcntl
+    lock = open(base + ".lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    if not force and (r := _cached_perfil(base)):
+        return r
+
+    im = Image.open(img).convert("RGB")
+    im.thumbnail((FIELD_MAX, FIELD_MAX))
+    # The cut-out is the slow part and does not depend on how the maps are
+    # drawn: it is kept, so redrawing the maps (--force) does not redo it.
+    mask_path = base + "-mask.png"
+    m = None
+    if os.path.exists(mask_path):
+        mask = Image.open(mask_path).convert("L")
+    elif model:
+        mask = _cutout(im).convert("L")
+        mask.save(mask_path)
+    else:
+        mask = None
+    if mask is not None:
+        m = np.asarray(mask.resize(im.size), np.float32) / 255.0
+    b, how = _subject(im, m)
+    h, w = b.shape
+    meta = {"img": img, "ok": True, "how": how, "cover": round(float(b.mean()), 3), "w": w, "h": h}
+    if mask is None:
+        meta["quick"] = True
+
+    din = cv2.distanceTransform(b, cv2.DIST_L2, 5)
+    dout = cv2.distanceTransform(1 - b, cv2.DIST_L2, 5)
+    sd = dout - din                                   # > 0 outside the character
+
+    # Inwards: 0 on the silhouette, 1 at its deepest point.
+    inner = np.clip(din / max(np.percentile(din[b > 0], 99), 1.0), 0, 1)
+
+    # Outwards: distance to the character, roughened with noise so the front
+    # is not a perfect offset of the silhouette, then ranked so the area grows evenly.
+    rng = np.random.default_rng(int(_key(img)[:8], 16))
+    noise = (0.6 * _value_noise(rng, w, h, w / 9.0) + 0.4 * _value_noise(rng, w, h, w / 28.0))
+    warped = dout * (0.75 + 0.5 * noise) + noise * 0.08 * max(w, h)
+    outside = b == 0
+    order = np.zeros((h, w), np.float32)
+    vals = warped[outside]
+    r = np.empty(vals.size)
+    r[np.argsort(vals, kind="stable")] = np.arange(vals.size)
+    order[outside] = r / max(vals.size - 1, 1)
+
+    # Along the outline: every contour is drawn from its top point, with two
+    # pens going round in opposite directions that meet at the far side.
+    edge = np.zeros((h, w), np.uint8)
+    param_at = np.zeros((h, w), np.float32)
+    contours, _ = cv2.findContours(b, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    for c in contours:
+        # Tiny contours -the holes between flames, the gaps in a cloud- would
+        # be drawn as a spray of dots before anything else: they get no line.
+        if len(c) < 40 or abs(cv2.contourArea(c)) < 0.0008 * w * h:
+            continue
+        c = c[:, 0, :]
+        seg = np.sqrt((np.diff(c, axis=0, append=c[:1]) ** 2).sum(1))
+        s = np.concatenate([[0], np.cumsum(seg)[:-1]])
+        L = s[-1] + seg[-1]
+        s = (s - s[np.argmin(c[:, 1])]) % L
+        p = np.minimum(s, L - s) / (L / 2)
+        # Where the character runs off the picture its contour runs along the
+        # border, and that is not an outline: no line there (parameter 0).
+        p[(c[:, 0] <= 1) | (c[:, 0] >= w - 2) | (c[:, 1] <= 1) | (c[:, 1] >= h - 2)] = -1
+        edge[c[:, 1], c[:, 0]] = 1
+        param_at[c[:, 1], c[:, 0]] = p
+    line = np.zeros((h, w), np.uint8)
+    if edge.any():
+        # Spread each contour point's parameter to the pixels around it: the
+        # label of the nearest contour pixel, in raster order of those pixels.
+        _, labels = cv2.distanceTransformWithLabels(1 - edge, cv2.DIST_L2, 5,
+                                                    labelType=cv2.DIST_LABEL_PIXEL)
+        ys, xs = np.nonzero(edge)
+        table = np.concatenate([[0], param_at[ys, xs]])
+        near = np.abs(sd) < SD_RANGE
+        v = table[labels[near]]
+        line[near] = np.where(v < 0, 0, np.clip(v * 255, 1, 255)).astype(np.uint8)
+
+    rgb = np.zeros((h, w, 3), np.uint8)
+    # R: distance outside the silhouette, wide (up to WIDE map px), for the
+    # glow around the character when it lights up.
+    rgb[..., 0] = np.clip(dout / WIDE * 255, 0, 255)
+    rgb[..., 1] = np.clip(inner * 255, 0, 255)
+    rgb[..., 2] = np.clip((sd + SD_RANGE) / (2 * SD_RANGE) * 255, 0, 255)
+    # The line texture also carries the outside order as a smooth 16-bit
+    # surface (G, B): the shockwave that brings the world out of the character
+    # is a liquid edge, and its normals need more than 8 bits.
+    smooth = cv2.GaussianBlur(order.astype(np.float32), (0, 0), 4.0)
+    linea = _rgb16(smooth, extra=line)
+    for suffix, arr, mode in (("-field.png", rgb, "RGB"), ("-line.png", linea, "RGB")):
+        tmp = f"{base}{suffix}.{os.getpid()}.tmp.png"
+        Image.fromarray(arr, mode).save(tmp)
+        os.replace(tmp, base + suffix)
+    json.dump(meta, open(meta_path, "w"))
+    return base + "-field.png", base + "-line.png"
+
+
+def frame(video):
+    """The video's first frame as a png (cached per video): what the transition
+    plays on, and what awww holds underneath until the video starts."""
+    d = os.path.join(CACHE, "frames")
+    os.makedirs(d, exist_ok=True)
+    out = os.path.join(d, _key(video) + ".png")
+    if os.path.exists(out):
+        return out
+    tmp = f"{out}.{os.getpid()}.tmp.png"
+    try:
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-frames:v", "1", tmp],
+                           capture_output=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0 or not os.path.exists(tmp):
+        return None
+    os.replace(tmp, out)
+    return out
+
+
+def warm(folder):
+    import fcntl
+    os.makedirs(CACHE, exist_ok=True)
+    # The picker launches this every time it opens, and `apply` after every
+    # change: one at a time, and a second one simply leaves (the first is
+    # already on it).
+    lock = open(os.path.join(CACHE, ".warm.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
+    exts = IMAGE_EXTS
+
+    def listing():
+        out = []
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            if name.lower().endswith(exts) and os.path.isfile(path):
+                st = os.stat(path)
+                out.append((name, st.st_size, int(st.st_mtime)))
+        return out
+
+    # Files can arrive -or still be growing, mid-download- while a pass runs:
+    # another pass until the folder stands still. Failures are not cached, so a
+    # half-written file is simply tried again on the next pass.
+    seen = None
+    for _ in range(6):
+        now = listing()
+        if now == seen:
+            break
+        for name, _, _ in now:
+            try:
+                r = perfil(os.path.join(folder, name))
+                print(("perfil  " if r else "none    ") + "  " + name, flush=True)
+            except Exception as e:                       # one bad file must not stop the rest
+                print(f"error     {name}: {e}", file=sys.stderr, flush=True)
+        seen = now
+
+    # Videos too: their first frame and its outline, so a video's first change
+    # doesn't wait for the cut-out (~3 s with the model load).
+    for video in _videos():
+        try:
+            still = frame(video)
+            r = still and perfil(still)
+            print(("perfil  " if r else "none    ") + "  " + video, flush=True)
+        except Exception as e:
+            print(f"error     {video}: {e}", file=sys.stderr, flush=True)
+
+
+def _videos():
+    """Every video wallpaper the picker lists: paths.videoWallpaper and the
+    Wallpaper Engine workshop's video items."""
+    paths = {}
+    try:
+        with open(os.path.join(HOME, ".config", "skwd-wall", "config.json"), encoding="utf-8") as f:
+            paths = json.load(f).get("paths") or {}
+    except (OSError, ValueError, AttributeError):
+        pass
+    roots = [os.path.expanduser(paths.get("videoWallpaper") or "~/Videos/Wallpapers"),
+             os.path.expanduser(paths.get("steamWorkshop") or
+                                os.path.join(HOME, ".local", "share", "Steam", "steamapps", "workshop", "content", "431960"))]
+    out = []
+    for root in roots:
+        for dirpath, dirs, files in os.walk(root):
+            if dirpath.count(os.sep) - root.count(os.sep) >= 1:
+                dirs[:] = []                    # the folder itself and one level of items
+            out += [os.path.join(dirpath, f) for f in sorted(files) if f.lower().endswith(VIDEO_EXTS)]
+    return out
+
+
+# ───────────────────────────── colours ─────────────────────────────
+
+def colors(img):
+    """(ember, ink) as #rrggbb: the image's most vivid colour (WallpaperFx
+    lifts it further) and its lightest tone, lifted
+    close to white (the outline's line has to read on any background)."""
+    import colorsys
+    from PIL import Image
+    im = Image.open(img).convert("RGB")
+    im.thumbnail((128, 128))
+    total = im.width * im.height
+    pal = im.quantize(colors=12).convert("RGB").getcolors(total) or [(total, (255, 255, 255))]
+    rgb = [tuple(c / 255 for c in col) for n, col in pal if n >= 0.003 * total] \
+        or [tuple(c / 255 for c in max(pal)[1])]
+
+    def chroma(c):
+        h, l, s = colorsys.rgb_to_hls(*c)
+        return s * (1 - abs(2 * l - 1))
+
+    def light(c):
+        return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+    h, l, s = colorsys.rgb_to_hls(*max(rgb, key=light))
+    ink = colorsys.hls_to_rgb(h, max(l, 0.88), min(s, 0.6))
+    hexify = lambda c: "#%02x%02x%02x" % tuple(round(v * 255) for v in c)
+    return hexify(max(rgb, key=chroma)), hexify(ink)
+
+
+# ───────────────────────────── choosing ─────────────────────────────
+
+def choose(img, wait=True):
+    """('perfil', map, line) for IMG, or None when the maps can't be made at all
+    (no venv). A wallpaper nobody has prepared yet is cut out HERE (with a
+    notification after 1.5 s); past 20 s it is outlined without the cut-out."""
+    r = _cached_perfil(os.path.join(CACHE, "perfil", _key(img)))
+    if not r and wait and os.path.exists(VENV_PY):
+        import signal
+        import threading
+        notice = threading.Timer(1.5, lambda: subprocess.run(
+            ["notify-send", "-t", "4000", "-a", "Wallpaper", "Preparing the new wallpaper",
+             "Cutting out its subject for the transition…"], capture_output=True))
+        notice.start()
+
+        def late(*_):
+            raise TimeoutError
+        signal.signal(signal.SIGALRM, late)
+        signal.alarm(20)
+        try:
+            r = perfil(img)
+        except Exception:
+            r = None
+        finally:
+            signal.alarm(0)
+            notice.cancel()
+    if not r:
+        try:
+            r = perfil(img, model=False)
+        except Exception:
+            r = None
+    return ("perfil", *r) if r else None
+
+
+# ───────────────────────────── applying ─────────────────────────────
+
+def _is_video(path):
+    return path.lower().endswith(VIDEO_EXTS)
+
+
+def daemon_apply_we(we_id, screens):
+    """wall.apply for a Wallpaper Engine scene on SCREENS (the daemon renders a scene only on
+    the screens it is given)."""
+    return subprocess.run(["skwd", "wall", "apply", json.dumps({"type": "we", "we_id": str(we_id),
+                                                                 "screens": list(screens)})],
+                          capture_output=True).returncode == 0
+
+
+def daemon_apply(img, outputs, extra=None):
+    """wall.apply. A video change plays its transition on the first frame; the
+    video itself rides along in extra["_video"]."""
+    params = dict(extra or {})
+    video = params.pop("_video", None) or (img if _is_video(img) else None)
+    params.update({"type": "video", "path": video} if video else {"type": "static", "path": img})
+    if outputs:
+        params["outputs"] = outputs
+    return subprocess.run(["skwd", "wall", "apply", json.dumps(params)],
+                          capture_output=True).returncode == 0
+
+
+def _running(*names):
+    """Is any process with one of these exact names running? (/proc/*/comm,
+    so this can never match our own command line.)"""
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                with open(f"/proc/{pid}/comm") as f:
+                    if f.read().strip() in names:
+                        return True
+            except OSError:
+                pass
+    return False
+
+
+def awww_current():
+    """{output: image path} as awww shows it now."""
+    out = {}
+    try:
+        txt = subprocess.run(["awww", "query"], capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return out
+    for line in txt.splitlines():
+        # ": DP-1: 1440x2560, scale: 1, currently displaying: image: /path"
+        parts = line.lstrip(": ").split(":", 1)
+        if len(parts) == 2 and "currently displaying: image: " in parts[1]:
+            out[parts[0].strip()] = parts[1].split("currently displaying: image: ", 1)[1].strip()
+    return out
+
+
+def _state(word):
+    try:
+        with open(STATE, "w", encoding="utf-8") as f:
+            f.write(word)
+    except OSError:
+        pass
+
+
+def apply(img, outputs, extra):
+    _state("preparing")
+    try:
+        if target() == "caelestia":
+            return _caelestia_apply(img, outputs, extra)
+        return _apply(img, outputs, extra)
+    except BaseException:
+        _state("skip")
+        raise
+
+
+def _monitors():
+    try:
+        return json.loads(subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True,
+                                         text=True, timeout=3).stdout or "[]")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+
+
+def _windows_showing(outputs):
+    """Is any window on screen on these outputs? (The picker's window hider moves them all
+    away while it waits for the transition; without it a screenshot would show windows.)"""
+    mons = [m for m in _monitors() if not outputs or m.get("name") in outputs]
+    if not mons:
+        return True
+    shown = set()
+    for m in mons:
+        shown.add((m.get("activeWorkspace") or {}).get("id"))
+        sp = (m.get("specialWorkspace") or {}).get("id")
+        if sp:
+            shown.add(sp)
+    try:
+        clients = json.loads(subprocess.run(["hyprctl", "clients", "-j"], capture_output=True,
+                                            text=True, timeout=3).stdout or "[]")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return True
+    return any(c.get("mapped") and not c.get("hidden")
+               and (c.get("workspace") or {}).get("id") in shown for c in clients)
+
+
+def _ensure_awww():
+    """skwd-daemon stops awww-daemon when it starts a scene; bring it back."""
+    if not _running("awww-daemon"):
+        subprocess.Popen(["awww-daemon"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(40):
+        try:
+            if subprocess.run(["awww", "query"], capture_output=True, timeout=2).returncode == 0:
+                return True
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(0.1)
+    return False
+
+
+def _shoot_covers(outputs, started):
+    """{output: png} of what is on screen now: the scene / video the transition starts
+    from. Waits for the picker to have faded out first (260 ms, plus its flip card)."""
+    names = outputs or [m.get("name") for m in _monitors() if m.get("name")]
+    time.sleep(max(0.0, started + 0.55 - time.monotonic()))
+    out = {}
+    run = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    for n in names:
+        path = os.path.join(run, f"wallfx-cover-{n}.png")
+        if subprocess.run(["grim", "-l", "1", "-o", n, path], capture_output=True).returncode == 0:
+            out[n] = path
+    return out if len(out) == len(names) else None
+
+
+def _shoot_now(names):
+    """{output: png} of what every screen in NAMES shows right now (all at once), or None if any shot fails."""
+    run = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    # A new name every time, so the transition never reuses an image it decoded for the same path earlier. The last
+    # change's shots go now (the transition that used them is over).
+    for f in os.listdir(run):
+        if f.startswith("wallfx-shot-"):
+            try:
+                os.remove(os.path.join(run, f))
+            except OSError:
+                pass
+    stamp = time.monotonic_ns()
+    procs = {}
+    for n in names:
+        path = os.path.join(run, f"wallfx-shot-{stamp}-{n}.png")
+        procs[n] = (path, subprocess.Popen(["grim", "-l", "0", "-o", n, path],
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    out = {n: path for n, (path, p) in procs.items() if p.wait() == 0}
+    return out if names and len(out) == len(names) else None
+
+
+# The video players / scene renderer, as /proc/*/comm names them (15 characters at most).
+PLAYERS = ("skwd-paper", "mpvpaper", "linux-wallpaper")
+FROZEN = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "wallfx-frozen")
+THAW_AFTER = 8          # s: a frozen player is resumed by then whatever happens (load watchdog + run + hand-over)
+
+
+def _freeze_players():
+    """Pause every running video player / scene renderer (SIGSTOP: the screen keeps its last frame), so a screenshot
+    of it stays exactly what is on screen until the transition covers it. A detached safety net resumes them after
+    THAW_AFTER seconds in case nothing else does. True if any was paused."""
+    pids = []
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                with open(f"/proc/{pid}/comm") as f:
+                    if f.read().strip() in PLAYERS:
+                        pids.append(pid)
+            except OSError:
+                pass
+    if not pids:
+        return False
+    try:
+        with open(FROZEN, "w", encoding="utf-8") as f:
+            f.write(" ".join(pids))
+    except OSError:
+        return False
+    for pid in pids:
+        try:
+            os.kill(int(pid), 19)       # SIGSTOP
+        except OSError:
+            pass
+    subprocess.Popen(["sh", "-c", f"sleep {THAW_AFTER}; kill -CONT {' '.join(pids)} 2>/dev/null"],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return True
+
+
+def _thaw_players():
+    """Resume what _freeze_players paused (before anything stops or reuses those players)."""
+    try:
+        with open(FROZEN, encoding="utf-8") as f:
+            pids = f.read().split()
+        os.remove(FROZEN)
+    except OSError:
+        return
+    for pid in pids:
+        try:
+            os.kill(int(pid), 18)       # SIGCONT
+        except (OSError, ValueError):
+            pass
+
+
+def _skwd_cache():
+    try:
+        with open(os.path.join(HOME, ".config", "skwd-wall", "config.json"), encoding="utf-8") as f:
+            p = (json.load(f).get("paths") or {}).get("cache")
+        if p:
+            return os.path.expanduser(p)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return os.path.join(HOME, ".cache", "skwd-wall")
+
+
+def _we_preview(we_id):
+    """A Wallpaper Engine item's preview image (its still)."""
+    roots = []
+    try:
+        with open(os.path.join(HOME, ".config", "skwd-wall", "config.json"), encoding="utf-8") as f:
+            p = (json.load(f).get("paths") or {}).get("steamWorkshop")
+        if p:
+            roots.append(os.path.expanduser(p))
+    except (OSError, ValueError, AttributeError):
+        pass
+    roots.append(os.path.join(HOME, ".local", "share", "Steam", "steamapps", "workshop", "content", "431960"))
+    for root in roots:
+        for name in ("preview.jpg", "preview.png", "preview.gif"):
+            path = os.path.join(root, str(we_id), name)
+            if os.path.isfile(path):
+                return path
+    return None
+
+
+def _cover_stills(outputs):
+    """{output: image} standing in for a video / scene when it can't be
+    screenshotted (windows in the way): the video's first frame, the scene's
+    preview. Not the exact frame on screen, but the transition still plays."""
+    names = outputs or [m.get("name") for m in _monitors() if m.get("name")]
+    out = awww_current()
+    playing = {}
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+        except OSError:
+            continue
+        # skwd-paper [OPTIONS] OUTPUT FILE / mpvpaper [OPTIONS] OUTPUT FILE
+        if argv and os.path.basename(argv[0]) in ("skwd-paper", "mpvpaper") and len(argv) >= 3 \
+                and _is_video(argv[-1]):
+            playing[argv[-2]] = argv[-1]
+    last = {}
+    try:
+        with open(os.path.join(_skwd_cache(), "last-wallpaper.json"), encoding="utf-8") as f:
+            last = json.load(f)
+    except (OSError, ValueError):
+        pass
+    fallback = None
+    if last.get("type") == "video" and last.get("path"):
+        fallback = frame(last["path"])
+    elif last.get("type") == "we" and last.get("we_id"):
+        fallback = _we_preview(last["we_id"])
+    for n in names:
+        src = playing.get(n) or playing.get("*")          # "*": one player on every screen
+        still = frame(src) if src else None
+        still = still or fallback
+        if still:
+            out[n] = still
+    return out
+
+
+def _play(args):
+    """Hand the change to the skwd-wallfx instance; start it if it isn't running."""
+    # --any-display: the instance records the display it started on, and a CLI call never matches it
+    cmd = ["qs", "-p", FX_SHELL, "ipc", "--any-display", "call", "wallfx", "play", *args]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode == 0 and "ok" in r.stdout:
+        return True
+    subprocess.run(["systemctl", "--user", "start", "skwd-wallfx"], capture_output=True)
+    for _ in range(30):
+        time.sleep(0.1)
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode == 0 and "ok" in r.stdout:
+            return True
+    return False
+
+
+# ───────────────────────────── Caelestia ─────────────────────────────
+
+def _caelestia_qs():
+    """Caelestia's qs (its wrapper picks the upstream Quickshell build), else the one on PATH."""
+    wrap = os.path.join(HOME, ".config", "caelestia", "bin", "qs")
+    return wrap if os.access(wrap, os.X_OK) else "qs"
+
+
+def _caelestia_running():
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+        except OSError:
+            continue
+        if argv and os.path.basename(argv[0]) in ("qs", "quickshell") and (
+                any(a in ("-c", "--config") and b == "caelestia" for a, b in zip(argv, argv[1:]))
+                or any(a in ("-c=caelestia", "--config=caelestia") for a in argv)):
+            return True
+    return False
+
+
+def target():
+    """"caelestia" or "skwd": who shows the wallpaper."""
+    t = os.environ.get("WALLFX_TARGET", "").strip().lower()
+    if t in ("caelestia", "skwd"):
+        return t
+    return "caelestia" if _caelestia_running() else "skwd"
+
+
+def caelestia_ipc(*args):
+    try:
+        return subprocess.run([_caelestia_qs(), "-c", "caelestia", "ipc", "--any-display", "call", "wallpaper", *args],
+                              capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def caelestia_set(img, extra=None):
+    """A picture: Caelestia's `wallpaper set` (it stops a video that was playing). A video (IMG
+    itself, or its first frame IMG with the video in extra["_video"]): the frame becomes
+    Caelestia's picture for the colours, Caelestia steps aside (videoOn) and skwd-daemon plays it."""
+    _thaw_players()                         # a paused old player must run again before it is stopped or reused
+    we = (extra or {}).get("_we")
+    if we:
+        _clear_covers([], "we")             # Workshop video players; the daemon swaps the scene itself
+        r = caelestia_ipc("videoOn", img or "", json.dumps({"type": "we", "we_id": str(we)}))
+        ok = daemon_apply_we(we, [m.get("name") for m in _monitors() if m.get("name")])
+        return ok and bool(r) and r.returncode == 0
+    video = (extra or {}).get("_video") or (img if _is_video(img) else None)
+    if not video:
+        r = caelestia_ipc("set", img)
+        return bool(r) and r.returncode == 0
+    still = img if img != video else frame(video)
+    _clear_covers([], "video")              # Workshop video players the daemon doesn't track
+    r = caelestia_ipc("videoOn", still or "", json.dumps({"type": "video", "path": video}))
+    ok = daemon_apply(video, [], {})
+    return ok and bool(r) and r.returncode == 0
+
+
+def _we_assets():
+    """Wallpaper Engine's assets folder (skwd-wall's setting, else Steam's usual place)."""
+    try:
+        with open(os.path.join(HOME, ".config", "skwd-wall", "config.json"), encoding="utf-8") as f:
+            p = (json.load(f).get("paths") or {}).get("steamWeAssets")
+        if p and os.path.isdir(os.path.expanduser(p)):
+            return os.path.expanduser(p)
+    except (OSError, ValueError, AttributeError):
+        pass
+    p = os.path.join(HOME, ".local", "share", "Steam", "steamapps", "common", "wallpaper_engine", "assets")
+    return p if os.path.isdir(p) else None
+
+
+def _scene_render(we_id):
+    """The scene as it is drawn on a screen: one frame, at the size of the biggest landscape screen (cached per
+    scene and size). The Workshop preview is a thumbnail the author cropped, so it often shows a different part of the
+    scene than the screen does; an outline drawn on it jumps when the real scene takes over. None if it can't be done.
+    Runs linux-wallpaperengine in a throwaway window (hyprland.lua keeps it invisible) and stops it once it has saved."""
+    if not str(we_id).isdigit():
+        return None
+    mons = _monitors()
+    land = [m for m in mons if not m.get("transform", 0) % 2]
+    big = max(land or mons, key=lambda m: m.get("width", 0) * m.get("height", 0), default=None)
+    w, h = (int(big["width"]), int(big["height"])) if big else (1920, 1080)
+    if (big or {}).get("transform", 0) % 2:
+        w, h = h, w
+    out = os.path.join(CACHE, "scene", f"{we_id}-{w}x{h}.png")
+    if os.path.isfile(out) and os.path.getsize(out) > 1000:
+        return out
+    assets = _we_assets()
+    exe = shutil.which("linux-wallpaperengine")
+    if not assets or not exe:
+        return None
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    tmp = out + ".part.png"
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    p = subprocess.Popen([exe, "--silent", "--no-audio-processing", "--disable-mouse", "--assets-dir", assets,
+                          "--window", f"0x0x{w}x{h}", "--scaling", "fill", "--clamp", "border",   # as skwd-daemon runs it
+                          "--screenshot", tmp, "--screenshot-delay", "5", str(we_id)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ok = False
+    try:
+        end = time.time() + 12
+        last = -1
+        while time.time() < end and p.poll() is None:
+            time.sleep(0.1)
+            size = os.path.getsize(tmp) if os.path.exists(tmp) else -1
+            if size > 1000 and size == last:      # written, and no longer growing
+                ok = True
+                break
+            last = size
+    finally:
+        p.terminate()
+        try:
+            p.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            p.kill()
+    if ok:
+        os.replace(tmp, out)
+        return out
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    return None
+
+
+def _scene_still(we_id, fallback):
+    """A scene's still: a render of the scene as the screen draws it, else its Workshop preview (a gif's first
+    frame), else FALLBACK (the strip's thumbnail)."""
+    rendered = _scene_render(we_id)
+    if rendered:
+        return rendered
+    still = _we_preview(we_id)
+    if still and still.lower().endswith(".gif"):
+        still = frame(still)
+    if not still and fallback and os.path.isfile(fallback):
+        still = os.path.realpath(fallback)
+    return still
+
+
+# ───────────────────────── windows out of the way ─────────────────────────
+#
+# Under Caelestia nothing hides the windows, so the transition would play behind them. `apply` slides every window away (each
+# monitor switches to an empty workspace; the switch borrows the special workspace's animation, so the windows leave like a
+# scratchpad does, the same trick as the picker's HyprWindowHider), plays the transition on the bare wallpaper, and brings them
+# back. A detached watcher does the bringing back: it follows the fx instance's phase (STATE) and is the only thing that has to
+# work, so a failed or slow apply can never leave the desktop empty. `wallfx windows-show` does it by hand.
+# Off: WALLFX_HIDE_WINDOWS=0.
+
+HIDDEN = os.path.join(CACHE, "hidden-windows")     # "DP-3=2=91 DP-1=1=92": monitor=its workspace=the empty one it is on
+SLIDE = 0.5                                        # s: how long a slide takes (the animation is ~0.4 s)
+
+
+def _hypr_lua(code):
+    """The result of running Lua in Hyprland (`hyprctl repl`), or None if it failed."""
+    try:
+        r = subprocess.run(["hyprctl", "repl", code], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def _anim_spec(leaf, a):
+    """`hyprctl animations -j` entry -> hl.animation spec literal, or "" if unusable."""
+    if not a or not re.fullmatch(r"[\w:.-]*", a.get("bezier") or "") or not re.fullmatch(r"[\w %.-]*", a.get("style") or ""):
+        return ""
+    bez = a.get("bezier") or ""
+    curve = f'spring = "{bez[7:]}"' if bez.startswith("spring:") else (f'bezier = "{bez}"' if bez else "")
+    return ("{ leaf = \"%s\", enabled = %s%s%s%s }" % (
+        leaf, "true" if a.get("enabled") else "false",
+        f", speed = {a['speed']}" if a.get("speed", 0) > 0 else "",
+        f", {curve}" if curve else "",
+        f', style = "{a["style"]}"' if a.get("style") else ""))
+
+
+def _slide_lua():
+    """(before, after): Lua that makes the workspace switch slide like the special workspace does, and puts the user's own
+    workspaces animation back once it has settled. Shares `skwd_ws_base` and its timers with the picker's hider, which
+    does the same, so the two never fight over the original."""
+    try:
+        listing = json.loads(subprocess.run(["hyprctl", "animations", "-j"], capture_output=True, text=True,
+                                            timeout=5).stdout)[0]
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+        return "", ""
+    get = {a.get("name"): a for a in listing}
+    ws, sp = get.get("workspaces"), get.get("specialWorkspace")
+    orig, borrowed = _anim_spec("workspaces", ws), _anim_spec("workspaces", sp) if sp else ""
+    if not borrowed:
+        return "", ""
+    # the base is only (re)taken from a reading that differs from the borrowed curve: during a previous switch, workspaces
+    # holds the borrowed one and must never be saved as the original
+    base = f"skwd_ws_base = {orig} " if orig and (ws.get("bezier") or "") != (sp.get("bezier") or "") else ""
+    before = (base + "if skwd_ws_base ~= nil then if skwd_ws_timer then skwd_ws_timer:set_enabled(false) end "
+              "if skwd_ws_timer2 then skwd_ws_timer2:set_enabled(false) end "
+              f"hl.animation({borrowed}) end ")
+    after = ("if skwd_ws_base ~= nil then "
+             f"local mid = {borrowed} mid.style = skwd_ws_base.style "
+             "skwd_ws_timer2 = hl.timer(function() hl.animation(mid) end, { timeout = 50, type = \"oneshot\" }) "
+             "skwd_ws_timer = hl.timer(function() hl.animation(skwd_ws_base) end, { timeout = 1200, type = \"oneshot\" }) end ")
+    return before, after
+
+
+def _windows_hide():
+    """Slide every window away. Returns the spec to bring them back ("" if nothing was hidden, None if it failed) and
+    waits for nothing: the caller waits (SLIDE) when it has something else to do meanwhile."""
+    if os.environ.get("WALLFX_HIDE_WINDOWS", "1").strip().lower() in ("0", "false", "no", "off"):
+        return None
+    if not _windows_showing([]):
+        return ""
+    before, after = _slide_lua()
+    out = _hypr_lua(
+        before + "local used = {} for _, w in ipairs(hl.get_workspaces()) do if w.id then used[w.id] = true end end "
+        "local act = hl.get_active_monitor() local mons = {} "
+        "for _, m in ipairs(hl.get_monitors()) do "
+        "if act and m.name == act.name then table.insert(mons, 1, m) else mons[#mons + 1] = m end end "
+        "local id, out = 91, {} "
+        "for _, m in ipairs(mons) do local cur = m.active_workspace and m.active_workspace.id "
+        "if cur and cur > 0 and (m.active_workspace.windows or 0) > 0 then "
+        "while used[id] do id = id + 1 end used[id] = true "
+        "out[#out + 1] = m.name .. \"=\" .. cur .. \"=\" .. id m:set_workspace(id) end end "
+        + after + "return table.concat(out, \" \")")
+    if out is None:
+        return None
+    spec = " ".join(p for p in out.split() if _HIDE_PART.fullmatch(p))
+    if spec:
+        try:
+            os.makedirs(CACHE, exist_ok=True)
+            with open(HIDDEN, "w", encoding="utf-8") as f:
+                f.write(spec)
+        except OSError:
+            pass
+    return spec
+
+
+def _windows_show(spec=None):
+    """Bring the windows back (the focused monitor last, as the picker does). Idempotent: a monitor is only switched back
+    if it is still on the empty workspace, so the watcher and a manual call never fight."""
+    if spec is None:
+        try:
+            with open(HIDDEN, encoding="utf-8") as f:
+                spec = f.read()
+        except OSError:
+            return True
+    parts = [p for p in (spec or "").split() if _HIDE_PART.fullmatch(p)]
+    try:
+        if parts:
+            before, after = _slide_lua()
+            lua = before
+            for p in reversed(parts):
+                mon, orig, tmp = p.split("=")
+                lua += ('do local m = hl.get_monitor("%s") if m and m.active_workspace and m.active_workspace.id == %s '
+                        'then m:set_workspace(%s) end end ' % (mon, tmp, orig))
+            _hypr_lua(lua + after + "return 1")
+    finally:
+        try:
+            os.remove(HIDDEN)
+        except OSError:
+            pass
+    return True
+
+
+_HIDE_PART = re.compile(r"[^=\s\"]+=\d+=\d+")
+
+
+def _read_state():
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def _windows_watch(spec, pid):
+    """Detached: wait until the transition has played, then bring the windows back. PID is the `apply` that started it:
+    if that is gone and no transition ever began, or after a long while, they come back anyway."""
+    t0 = time.monotonic()
+    seen = False
+    gone = None
+    while time.monotonic() - t0 < 120:
+        st = _read_state()
+        if st in ("loading", "run", "held"):
+            seen = True
+        if (seen and st in ("fadeout", "idle")) or st == "skip":
+            break
+        try:
+            os.kill(int(pid), 0)
+        except (OSError, ValueError):
+            gone = gone or time.monotonic()
+            if not seen and time.monotonic() - gone > 4:
+                break
+        time.sleep(0.05)
+    _windows_show(spec)
+
+
+def _windows_away():
+    """Hide the windows and leave a watcher to bring them back. Returns when they were hidden (monotonic) or None."""
+    spec = _windows_hide()
+    if not spec:
+        return None
+    at = time.monotonic()
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "windows-watch", spec, str(os.getpid())],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return at
+
+
+def _wait_slide(at):
+    """The windows have been sliding since AT: wait for the slide to finish, so the transition starts on a bare wallpaper."""
+    if at is not None:
+        time.sleep(max(0.0, at + SLIDE - time.monotonic()))
+
+
+# ───────────────────────── subject-aware crops ─────────────────────────
+#
+# A wallpaper is cover-cropped to each screen. Centred, a portrait screen shows a middle strip of a landscape picture and can
+# cut its subject off. Here every screen gets its own window, placed on the subject (the cut-out the outline is drawn from).
+# The window is a rect [x, y, w, h] in the picture's own 0..1 space. The transition (WallpaperFx.qml) and Caelestia
+# (Wallpaper.qml, through CROPS_FILE) draw exactly that rect, so the hand-over shows the same pixels.
+
+CROPS_FILE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"),
+                          "caelestia", "wallpaper", "crops.json")
+
+
+def _subject_box(field):
+    """(x0, y0, x1, y1, cx, cy) of the subject in 0..1, from the outline map FIELD (its blue channel is the signed distance
+    to the silhouette: below the middle = inside). The box ignores the outer 1 % of the subject's mass on each side, so a
+    stray speck does not stretch it; (cx, cy) is its centre of mass. None if the map holds no subject."""
+    import numpy as np
+    from PIL import Image
+    with Image.open(field) as im:
+        a = np.asarray(im.convert("RGB"))[..., 2] < 128
+    if a.sum() < 16:
+        return None
+    h, w = a.shape
+
+    def span(profile, n):
+        c = np.cumsum(profile) / profile.sum()
+        lo, hi = int(np.searchsorted(c, 0.01)), int(np.searchsorted(c, 0.99))
+        return lo / n, (hi + 1) / n
+
+    x0, x1 = span(a.sum(0).astype(float), w)
+    y0, y1 = span(a.sum(1).astype(float), h)
+    ys, xs = np.nonzero(a)
+    return x0, y0, x1, y1, (float(xs.mean()) + 0.5) / w, (float(ys.mean()) + 0.5) / h
+
+
+def _crop_rect(iw, ih, sw, sh, box):
+    """The part of an IW x IH picture a SW x SH screen shows, as [x, y, w, h] in 0..1: the cover crop, slid along the axis
+    it has room on so the subject BOX is in it (centred on the box, or on the subject's mass when the box is wider than the
+    window), and never outside the picture. Snapped to whole pixels of the picture as drawn on the screen (so the
+    transition and Caelestia sample the same texels)."""
+    s = max(sw / iw, sh / ih)
+    cw, ch = max(round(iw * s), 1), max(round(ih * s), 1)          # the picture as drawn, covering the screen
+    w, h = min(sw / cw, 1.0), min(sh / ch, 1.0)
+    x0, y0, x1, y1, mx, my = box
+
+    def place(win, lo, hi, mass, n):
+        if win >= 1.0:
+            return 0.0
+        centre = (lo + hi) / 2 if hi - lo <= win else mass
+        start = min(max(centre - win / 2, 0.0), 1.0 - win)
+        return round(start * n) / n                                  # whole pixels
+
+    x, y = place(w, x0, x1, mx, cw), place(h, y0, y1, my, ch)
+    return [x, y, w, h]
+
+
+def _screen_sizes():
+    """{output: (w, h)} in logical pixels as the screen is drawn (rotation and scale applied)."""
+    out = {}
+    for m in _monitors():
+        name, w, h = m.get("name"), m.get("width"), m.get("height")
+        if not (name and w and h):
+            continue
+        if m.get("transform", 0) % 2:
+            w, h = h, w
+        scale = float(m.get("scale") or 1) or 1.0
+        out[name] = (round(w / scale), round(h / scale))
+    return out
+
+
+def _subject_crops(img, field):
+    """{output: rect} for the still IMG whose outline map is FIELD, or None (nothing sensible: the old centred crop stays)."""
+    try:
+        from PIL import Image
+        box = _subject_box(field)
+        sizes = _screen_sizes()
+        if not box or not sizes:
+            return None
+        with Image.open(img) as im:
+            iw, ih = im.size
+        return {n: _crop_rect(iw, ih, w, h, box) for n, (w, h) in sizes.items()}
+    except Exception:
+        return None
+
+
+def _read_crops():
+    """(path, {output: rect}) of what Caelestia's picture was last drawn with; ("", {}) if there is none."""
+    try:
+        with open(CROPS_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        return d.get("path") or "", {n: v["rect"] for n, v in (d.get("screens") or {}).items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "", {}
+
+
+def _write_crops(img, crops):
+    """Tell Caelestia how to crop IMG on each screen (Wallpaper.qml reads this when it draws IMG). An empty CROPS
+    makes it forget: a centred crop again."""
+    sizes = _screen_sizes()
+    try:
+        os.makedirs(os.path.dirname(CROPS_FILE), exist_ok=True)
+        with open(CROPS_FILE, "w", encoding="utf-8") as f:
+            json.dump({"path": img, "screens": {n: {"rect": r, "size": list(sizes[n])}
+                                                for n, r in (crops or {}).items() if n in sizes}}, f)
+    except OSError:
+        pass
+
+
+def _caelestia_apply(img, outputs, extra=None):
+    """The outline over Caelestia: it shows one wallpaper on every screen, so all outputs change."""
+    fx_extra = {"_target": "caelestia"}
+    # The windows slide away first (while the maps and a scene's still are made), and come back when it has played.
+    away = _windows_away()
+    we = (extra or {}).get("_we")
+    if we:
+        fx_extra["_we"] = str(we)
+        img = _scene_still(we, img)
+        if not img:
+            return _caelestia_plain("", fx_extra)
+    img = os.path.realpath(img)
+    if not os.path.isfile(img):
+        return _caelestia_plain(img, fx_extra)
+    if not we and _is_video(img):
+        still = frame(img)
+        if not still:
+            return _caelestia_plain(img)
+        fx_extra["_video"] = img
+        img = still
+    elif not img.lower().endswith(IMAGE_EXTS):
+        return _caelestia_plain(img, fx_extra)
+    r = caelestia_ipc("get")
+    old = r.stdout.strip() if r and r.returncode == 0 else ""
+    if not os.path.isfile(old):
+        old = img                          # nothing to start from: the outline draws over the new one
+    names = [m.get("name") for m in _monitors() if m.get("name")]
+    choice = choose(img)
+    if not choice:
+        return _caelestia_plain(img, fx_extra)
+    kind, field, line = choice
+    ember, ink = colors(img)
+    olds = {n: old for n in names}
+    # Each screen gets its own window on the picture, placed on the subject. Only a plain still: a video's player and an
+    # Engine scene's renderer both cover-crop centred and can't be told otherwise.
+    crops = None if (we or fx_extra.get("_video")) else _subject_crops(img, field)
+    was_path, was = _read_crops()
+    if crops:
+        fx_extra["_crops"] = crops
+    if was and was_path == old:
+        fx_extra["_oldCrops"] = was          # what the old picture is drawn with now: the transition starts from that
+    _write_crops(img, crops)                 # before the transition ends: Caelestia reads it when it switches
+    _wait_slide(away)
+    if _freeze_players():
+        # A video / scene is playing: Caelestia only holds its first frame or still, so starting from that jumps from
+        # wherever it is now. It is paused here and the transition starts from a screenshot of it (the windows are away
+        # by now; exact screen pixels, so no old crop). It stays paused until caelestia-set hands over (_thaw_players).
+        shot = _shoot_now(names)
+        if shot:
+            olds = shot
+            fx_extra.pop("_oldCrops", None)
+        else:
+            _thaw_players()
+    if not _play([img, kind, field, line, ember, ink, json.dumps(olds), "", json.dumps(fx_extra)]):
+        _thaw_players()
+        _write_crops(img, None)
+        return _caelestia_plain(img, fx_extra)
+    return 0
+
+
+def _caelestia_plain(img, extra=None):
+    _state("skip")
+    return 0 if caelestia_set(img, extra) else 1
+
+
+def _apply(img, outputs, extra):
+    started = time.monotonic()
+    img = os.path.realpath(img)
+    if not os.path.isfile(img):
+        return _plain(img, outputs, extra)
+    if _is_video(img):
+        # The transition plays on the first frame; the video goes to the daemon after.
+        still = frame(img)
+        if not still:
+            return _plain(img, outputs, extra)
+        extra = dict(extra, _video=img)
+        img = still
+    elif not img.lower().endswith(IMAGE_EXTS):
+        return _plain(img, outputs, extra)
+    if _running("mpvpaper", "linux-wallpaper", "skwd-paper") or not _running("awww-daemon"):
+        # A video or Wallpaper Engine scene covers awww, so what awww holds is not what is
+        # on screen. Start the transition from a screenshot of it (windows are away while
+        # the picker waits for the transition), or, with windows in the way, from the
+        # video's first frame / the scene's preview; the scene is stopped while covered.
+        if not _ensure_awww():
+            return _plain(img, outputs, extra)
+        olds = None if _windows_showing(outputs) else _shoot_covers(outputs, started)
+        olds = olds or _cover_stills(outputs)
+    else:
+        olds = awww_current()
+    choice = choose(img)
+    if not choice:
+        return _plain(img, outputs, extra)
+    kind, field, line = choice
+    ember, ink = colors(img)
+    if not _play([img, kind, field, line, ember, ink, json.dumps(olds), ",".join(outputs),
+                  json.dumps(extra)]):
+        return _plain(img, outputs, extra)
+    return 0
+
+
+def _clear_covers(outputs, kind="static"):
+    subprocess.run([os.path.join(os.path.dirname(HERE), "scripts", "clear-covers"), kind, *outputs])
+
+
+def _plain(img, outputs, extra):
+    _state("skip")
+    # The daemon leaves scenes / Workshop videos on top of an awww apply.
+    _clear_covers(outputs, "video" if (extra or {}).get("_video") or _is_video(img) else "static")
+    return 0 if daemon_apply(img, outputs, extra) else 1
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    cmd, rest = argv[0], argv[1:]
+    if cmd in ("apply", "choose", "perfil", "warm"):
+        _reexec_in_venv()
+    extra = {}
+    if "--extra" in rest:
+        i = rest.index("--extra")
+        try:
+            extra = json.loads(rest[i + 1])
+        except (IndexError, ValueError):
+            pass
+        rest = rest[:i] + rest[i + 2:]
+    if cmd == "apply":
+        code = apply(rest[0], rest[1:], extra)
+        # Newly added wallpapers (wallhaven downloads) get cut out in the
+        # background, so the next change to them doesn't wait.
+        if os.fork() == 0:
+            null = os.open(os.devnull, os.O_RDWR)
+            for fd in (0, 1, 2):
+                os.dup2(null, fd)
+            os.setsid()
+            try:
+                warm(_walls_dir())
+            finally:
+                os._exit(0)
+        return code
+    if cmd == "windows-watch":
+        _windows_watch(rest[0] if rest else "", rest[1] if len(rest) > 1 else "0")
+        return 0
+    if cmd == "windows-show":
+        return 0 if _windows_show(rest[0] if rest else None) else 1
+    if cmd == "daemon-apply":
+        # the fx instance calls this while it still covers the screen: a scene / video the
+        # transition started from goes now, out of sight
+        _clear_covers(rest[1:], "video" if extra.get("_video") or _is_video(rest[0]) else "static")
+        return 0 if daemon_apply(rest[0], rest[1:], extra) else 1
+    if cmd == "caelestia-set":
+        return 0 if rest and caelestia_set(os.path.realpath(rest[0]) if rest[0] else "", extra) else 1
+    if cmd == "choose":
+        r = choose(rest[0], wait="--no-wait" not in rest)
+        if not r:
+            return 1
+        print(*r)
+        return 0
+    if cmd == "colors":
+        print(*colors(rest[0]))
+        return 0
+    if cmd == "frame":
+        r = frame(os.path.realpath(rest[0]))
+        if not r:
+            return 1
+        print(r)
+        return 0
+    if cmd == "perfil":
+        r = perfil(rest[0], force="--force" in rest)
+        if not r:
+            return 1
+        print(*r)
+        return 0
+    if cmd == "warm":
+        warm(rest[0] if rest else _walls_dir())
+        return 0
+    if cmd == "install":
+        import shutil
+        uv = shutil.which("uv")
+        if not uv:
+            print("wallfx: uv is needed (pacman -S uv)", file=sys.stderr)
+            return 1
+        os.makedirs(VENV, exist_ok=True)
+        subprocess.run([uv, "venv", "-q", os.path.join(VENV, "venv")], check=True)
+        subprocess.run([uv, "pip", "install", "-q", "--python", VENV_PY, "rembg",
+                        "onnxruntime-gpu[cuda,cudnn]", "opencv-python-headless", "numpy", "pillow"], check=True)
+        print("done. `wallfx warm` cuts out your wallpapers (the first run downloads the model, ~210 MB)")
+        return 0
+    print(f"wallfx: unknown command '{cmd}'", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

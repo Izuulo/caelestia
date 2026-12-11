@@ -1,6 +1,6 @@
 pragma Singleton
 
-// Izuulo/caelestia: yomichi's wallpaper data for the >wallpaper strip (rice piece 3, step 1).
+// tsukiyo: the wallpaper library's data for the >wallpaper strip (rice piece 3, step 1).
 // Reads skwd-daemon (`skwd wall list`: type, tags, colour bucket, favourite, thumbnails) and filters by
 // tab (all / static / animated / recent) and search words (names, tags, colour names, fav); see utils/scripts/wallsearch.js.
 // Without skwd-daemon `available` stays false and the strip shows Caelestia's own list, unfiltered.
@@ -365,7 +365,7 @@ print(json.dumps(out))`, Workshop.weDir]
         id: favProc
     }
 
-    // wallfx: $WALLFX, else yomichi's copy (this repo sits in yomichi/external/caelestia), else ~/yomichi's, else PATH.
+    // wallfx: $WALLFX, else this repo's copy (wallpaper/wallfx, next to shell/), else ~/tsukiyo's, else PATH.
     // 127 = no wallfx anywhere.
     Process {
         id: fxProc
@@ -374,8 +374,8 @@ print(json.dumps(out))`, Workshop.weDir]
         property string weId
         property bool video
 
-        command: ["sh", "-c", `for f in "$WALLFX" "$(realpath "$1" 2>/dev/null)/../../../shell/wallpicker/wallfx/wallfx" \
-"$HOME/yomichi/shell/wallpicker/wallfx/wallfx" "$(command -v wallfx)"; do
+        command: ["sh", "-c", `for f in "$WALLFX" "$(realpath "$1" 2>/dev/null)/../wallpaper/wallfx/wallfx" \
+"$HOME/tsukiyo/wallpaper/wallfx/wallfx" "$(command -v wallfx)"; do
   [ -n "$f" ] && [ -x "$f" ] && WALLFX_TARGET=caelestia exec "$f" apply --extra "$3" "$2"
 done
 exit 127`, "sh", Quickshell.shellDir, file, JSON.stringify(weId ? {

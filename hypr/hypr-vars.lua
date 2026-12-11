@@ -1,5 +1,5 @@
 -- Caelestia variable overrides (loaded by Caelestia's hyprland.lua from ~/.config/caelestia/hypr-vars.lua,
--- which dots links here). Same apps as yomichi, so trying Caelestia doesn't mean new apps.
+-- which install.sh links here). Apps, keys moved out of the way of tsukiyo's shared binds, and the look.
 -- The wallpaper's colours (caelestia scheme: dynamic, tonalspot, dark), rewritten on every wallpaper change.
 local scheme = require("scheme.current")
 
@@ -18,15 +18,15 @@ return {
     fileExplorer = "luciole",
     cursorTheme  = "WhiteSur-cursors",
 
-    -- The shared keybinds (yomichi's config/hypr/binds-shared.lua, loaded by hypr-user.lua) win on every key they
+    -- The shared keybinds (hypr/shared/binds-shared.lua, loaded by hypr-user.lua) win on every key they
     -- use. Caelestia's features that lived on those keys move here instead of disappearing:
     kbLauncher           = "SUPER + SHIFT + Space",        -- was Super tap (now Spotlight)
     kbShowSidebar        = "SUPER + ALT + N",              -- was Super+N (now nvim)
-    kbScreenshot         = "CTRL + Print",                 -- was Print (now yomichi's screenshot.sh)
-    kbScreenshotFreeze   = "SUPER + CTRL + SHIFT + S",     -- was Super+Shift+S (now yomichi's region shot)
+    kbScreenshot         = "CTRL + Print",                 -- was Print (now hypr/shared/scripts/screenshot.sh)
+    kbScreenshotFreeze   = "SUPER + CTRL + SHIFT + S",     -- was Super+Shift+S (now the shared region shot)
     kbClipboard          = "SUPER + CTRL + V",             -- was Super+V (now Spotlight's clipboard)
     kbSpecialWs          = "CTRL + SUPER + S",             -- toggle-and-launch versions; Super+S/M/D/Ctrl+Shift+Esc
-    kbMusicWs            = "CTRL + SUPER + M",             --   are the plain yomichi toggles now
+    kbMusicWs            = "CTRL + SUPER + M",             --   are the plain toggles now
     kbCommunicationWs    = "CTRL + SUPER + D",
     kbSystemMonitorWs    = "CTRL + SUPER + Escape",
     -- Same job as the shared key, so no second key: media and mute go through playerctl/wpctl (no Caelestia OSD).

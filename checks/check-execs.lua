@@ -1,7 +1,7 @@
--- dots preflight for the caelestia profile: load Caelestia's Hyprland config with a fake `hl`, fire
+-- Preflight: load Caelestia's Hyprland config with a fake `hl`, fire
 -- hyprland.start and list what it would run. It must not start a second secret service or polkit agent
 -- (gnome-keyring took org.freedesktop.secrets from KWallet on 2026-12-08 and logged apps out), and it must
--- start what yomichi starts. Run by check-execs.sh with $HOME pointing at a throwaway copy of the profile.
+-- start KWallet's unlock and the KDE polkit agent. Run by check-execs.sh with $HOME pointing at a throwaway copy of the profile.
 local home = os.getenv("HOME")
 package.path = home .. "/.config/hypr/?.lua;" .. package.path
 

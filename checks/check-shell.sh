@@ -1,6 +1,6 @@
 #!/bin/sh
-# dots preflight for the caelestia profile: Caelestia's shell must load with the qs the profile uses
-# (bin/qs: upstream Quickshell from a private prefix for `-c caelestia`, see config/dots/README.md).
+# Preflight: Caelestia's shell must load with the qs tsukiyo uses
+# (bin/qs: upstream Quickshell from a private prefix for `-c caelestia`, scripts/build-quickshell.sh).
 # noctalia-qs, the system qs, can't load it ("Unrecognized pragma DefaultEnv").
 # Loaded offscreen with its own runtime dir and no session bus or display, so it can't touch the running desktop.
 # Offscreen has no layer shell, so a good load stops at its first window: Qt reports that as a chain
@@ -11,7 +11,7 @@
 R=$(cd "$(dirname "$0")/.." && pwd)                 # the Izuulo/caelestia checkout
 upstream=${QS_UPSTREAM:-$HOME/.local/opt/quickshell-upstream}
 QS=${DOTS_CAELESTIA_QS:-$upstream/bin/qs}
-[ -f "$R/shell/shell.qml" ] || { echo "no Caelestia shell in $R/shell (dots install caelestia)"; exit 1; }
+[ -f "$R/shell/shell.qml" ] || { echo "no Caelestia shell in $R/shell (./install.sh)"; exit 1; }
 rt=$(mktemp -d) || exit 1
 chmod 700 "$rt"
 out=$(env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE XDG_RUNTIME_DIR="$rt" \
@@ -25,10 +25,10 @@ if [ -n "$other" ] || { [ -n "$root" ] && ! printf '%s' "$root" | grep -q 'No Pa
     printf '%s\n' "${other:-$root}" | head -3
     if [ -x "$upstream/bin/qs" ]; then
         echo "Caelestia's shell doesn't load with $upstream/bin/qs ($("$upstream/bin/qs" --version 2>&1 | head -1))."
-        echo "Rebuild it after a Qt update: dots install caelestia --rebuild-qs"
+        echo "Rebuild it after a Qt update: scripts/build-quickshell.sh --rebuild"
     else
         echo "Caelestia's shell needs upstream Quickshell in $upstream (the system qs is $(pacman -Qqo /usr/bin/qs 2>/dev/null || echo unknown))."
-        echo "Build it (no root): dots install caelestia"
+        echo "Build it (no root): scripts/build-quickshell.sh"
     fi
     exit 1
 fi

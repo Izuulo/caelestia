@@ -1,14 +1,14 @@
-# Caelestia's fish sources ~/.config/caelestia/user-config.fish (dots links it here). Same fastfetch as yomichi:
-# its config and art (~/.config/fastfetch stays yomichi's under this profile), the `fastfetch art|inv|reg|flip`
-# wrapper and its completions, the `ff` abbreviation, and yomichi's plain-fastfetch greeting instead of Caelestia's
-# banner + `fastfetch --key-padding-left 5` (that padding misaligns the art's labels).
-# This repo sits in yomichi/external/caelestia when yomichi is installed; yomichi's fish config is then ../../config/fish.
-set -l yfish (path resolve (path dirname (path resolve (status filename)))/../../../config/fish)
+# Caelestia's fish sources ~/.config/caelestia/user-config.fish (install.sh links it here). tsukiyo's fastfetch:
+# the `fastfetch art|inv|reg|flip` wrapper and its completions (this folder), the `ff` abbreviation, and a
+# plain-fastfetch greeting instead of Caelestia's banner + `fastfetch --key-padding-left 5` (misaligns the art).
+set -l yfish (path dirname (path resolve (status filename)))
 if test -d "$yfish"
     test -f $yfish/functions/fastfetch.fish; and source $yfish/functions/fastfetch.fish
     test -f $yfish/conf.d/fastfetch-art.fish; and source $yfish/conf.d/fastfetch-art.fish
-    # Tab completions of yomichi's own tools (`tm`): Caelestia's ~/.config/fish isn't ours, so add the folder to the path
+    # Tab completions of tsukiyo's own tools (`tm`): Caelestia's ~/.config/fish isn't ours, so add the folder to the path
     test -d $yfish/completions; and not contains $yfish/completions $fish_complete_path; and set -a fish_complete_path $yfish/completions
+    # tsukiyo's own fish functions (cachyupdate, ...)
+    not contains $yfish/functions $fish_function_path; and set -a fish_function_path $yfish/functions
 end
 abbr -a ff fastfetch
 
