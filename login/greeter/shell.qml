@@ -1,5 +1,5 @@
-// Login screen (greetd greeter) that looks exactly like the lock screen: it reuses LockSurface/Cat/Digit/
-// MediaCard from ~/.config/quickshell/lockscreen, copied next to this file by sync.sh.
+// Login screen (greetd greeter) styled after Caelestia's lock screen: CaelestiaSurface.qml, fed Caelestia's
+// colours/wallpaper/avatar/font by sync.sh. (Before tsukiyo it reused yomichi's lock QML, login/lockscreen.)
 // Runs inside a throwaway Hyprland as the `greeter` user (see hyprland.lua / session.sh), from
 // /var/lib/qs-greeter. Typing the password + Enter logs `user` into Hyprland.
 // Preview without greetd:   QS_LOCK_PREVIEW=1 QS_LOCK_PAM=ok|deny qs -p <dir>   (fake auth, opens a window)
@@ -51,11 +51,35 @@ ShellRoot {
     signal failed()
     signal keyTyped()
 
-    property var colors: ({
-        primary: "#aec9eb", on_primary: "#0c0e12", primary_container: "#2a3a4f", secondary: "#bcc7db",
-        tertiary: "#d8bde3", surface: "#111318", surface_container: "#1d2024", surface_container_high: "#272a2f",
-        on_surface: "#e2e2e9", on_surface_variant: "#c3c6cf", outline: "#8d9199", error: "#ffb4ab"
+    // Caelestia's Material 3 scheme (~/.local/state/caelestia/scheme.json, copied by sync.sh); keys without "#"
+    property var scheme: ({
+        primary: "#aec9eb", onPrimary: "#0c0e12", secondary: "#bcc7db", tertiary: "#d8bde3", surface: "#111318",
+        surfaceContainer: "#1d2024", surfaceContainerHigh: "#272a2f", surfaceContainerHighest: "#32353a",
+        onSurface: "#e2e2e9", onSurfaceVariant: "#c3c6cf", outline: "#8d9199", error: "#ffb4ab", shadow: "#000000"
     })
+    property bool lightMode: false
+    property bool twelveHour: Qt.locale().timeFormat(Locale.ShortFormat).toLowerCase().includes("a")
+    readonly property string sansFamily: sansFont.status === FontLoader.Ready ? sansFont.name : "sans-serif"
+    FontLoader { id: sansFont; source: "file://" + root.dataDir + "/GoogleSansFlex.ttf" }
+    FileView {
+        path: root.dataDir + "/scheme.json"
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            try {
+                const j = JSON.parse(text()), out = Object.assign({}, root.scheme)
+                for (const k in j.colours) out[k] = "#" + j.colours[k]
+                root.scheme = out
+                root.lightMode = j.mode === "light"
+            } catch (e) {}
+        }
+    }
+    FileView {                              // {"twelveHour": bool}, from Caelestia's clockFormat / your locale
+        path: root.dataDir + "/settings.json"
+        blockLoading: true
+        printErrors: false
+        onLoaded: { try { const j = JSON.parse(text()); if (typeof j.twelveHour === "boolean") root.twelveHour = j.twelveHour } catch (e) {} }
+    }
     FileView {
         id: lastLaunch
         path: root.cacheDir + "/last-launch"
@@ -69,12 +93,6 @@ ShellRoot {
                 root.message = "your last login closed at once: this one starts plain Hyprland"
             }
         }
-    }
-    FileView {
-        path: root.dataDir + "/colors.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: { try { root.colors = Object.assign({}, root.colors, JSON.parse(text())) } catch (e) {} }
     }
 
     function handleKey(event) {
@@ -170,7 +188,7 @@ ShellRoot {
             WlrLayershell.keyboardFocus: (modelData?.name ?? "") === root.mainScreen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
             WlrLayershell.namespace: "qs-greeter"
             color: "black"
-            LockSurface { anchors.fill: parent; lockRoot: root; isMain: (modelData?.name ?? "") === root.mainScreen }
+            CaelestiaSurface { anchors.fill: parent; lockRoot: root; isMain: (modelData?.name ?? "") === root.mainScreen }
         }
     }
 
@@ -181,7 +199,7 @@ ShellRoot {
             implicitHeight: 900
             title: "greeter preview"
             color: "black"
-            LockSurface { anchors.fill: parent; lockRoot: root; isMain: true }
+            CaelestiaSurface { anchors.fill: parent; lockRoot: root; isMain: true }
         }
     }
 }

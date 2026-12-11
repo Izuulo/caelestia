@@ -1,0 +1,13 @@
+# Re-sync the login screen whenever Caelestia changes scheme or wallpaper, or the avatar changes.
+[Unit]
+Description=Watch Caelestia scheme/wallpaper for the login screen
+
+[Path]
+PathChanged=%h/.local/state/caelestia/scheme.json
+PathChanged=%h/.local/state/caelestia/wallpaper/path.txt
+PathChanged=%h/.face
+TriggerLimitIntervalSec=10
+TriggerLimitBurst=20
+
+[Install]
+WantedBy=default.target

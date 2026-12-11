@@ -1,0 +1,7 @@
+[Unit]
+Description=Copy Caelestia's colours/wallpaper/avatar to the login screen (/var/lib/qs-greeter)
+ConditionPathIsDirectory=/var/lib/qs-greeter
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/quickshell/greeter/sync.sh

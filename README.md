@@ -30,7 +30,7 @@ see-through glass, colours that follow the wallpaper, a Spotlight-style launcher
 | 🖼️ **Wallpapers** | A wallpaper strip (`Alt+X`) for pictures, videos and Wallpaper Engine scenes, Wallhaven and Steam Workshop downloads, and a "Recent" tab. |
 | ✨ **wallfx** | Wallpaper transitions: a line draws the new wallpaper's subject, fills it in, and the rest grows out of it. Crops follow the subject on each screen. |
 | 🎨 **Theming** | `tm` / `theme-mode`: wallpaper-coloured or monochrome, light or dark. kitty, Luciole, Tankobon, GTK, Qt, nvim, Spotify and the Wooting keyboard follow along. |
-| 🔐 **Login** | A Quickshell greetd greeter that reuses the lock screen's look, with a plain-text fallback so you can always get in. |
+| 🔐 **Login** | A Quickshell greetd greeter styled like Caelestia's lock (same colours, wallpaper, avatar and clock, kept in sync automatically), with a plain-text fallback so you can always get in. |
 
 ## Layout
 

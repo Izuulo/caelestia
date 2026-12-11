@@ -75,7 +75,7 @@ done
 
 echo "User services"
 U=$HOME/.config/systemd/user
-for f in "$R"/systemd/*.service "$R"/systemd/*.socket "$R"/systemd/*.timer "$R"/systemd/*.d/*.conf; do
+for f in "$R"/systemd/*.service "$R"/systemd/*.socket "$R"/systemd/*.timer "$R"/systemd/*.path "$R"/systemd/*.d/*.conf; do
   [ -e "$f" ] || continue
   rel=${f#"$R/systemd/"}
   if cmp -s "$f" "$U/$rel"; then continue; fi
@@ -85,6 +85,8 @@ for f in "$R"/systemd/*.service "$R"/systemd/*.socket "$R"/systemd/*.timer "$R"/
   cp "$f" "$U/$rel" && say "installed $rel"
 done
 [ -n "$DRY" ] || systemctl --user daemon-reload 2>/dev/null || true
+# login screen follows Caelestia's wallpaper/scheme (runs login/greeter/sync.sh)
+[ -n "$DRY" ] || systemctl --user is-enabled -q tsukiyo-greeter-sync.path 2>/dev/null || systemctl --user enable --now tsukiyo-greeter-sync.path 2>/dev/null && say "greeter auto-sync on" || true
 
 echo "Login screen"
 if [ -w /var/lib/qs-greeter ]; then if [ -n "$DRY" ]; then say "would sync the greeter"; else "$R/login/greeter/sync.sh" && say "synced the greeter"; fi
