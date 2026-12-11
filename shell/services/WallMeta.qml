@@ -23,6 +23,7 @@ Singleton {
     property var weTitles: ({})
 
     property string tab: "all"
+    property int recentHours: 24 // the Recent tab only shows what came in within this many hours
     property string remote: "" // the download window is open on this source: "wallhaven" | "workshop" (DownloadBrowser sets it)
 
     // Strip entries: plain objects with path (what CachingImage shows), relativePath (label), file (picture to
@@ -113,7 +114,7 @@ Singleton {
     function query(search: string): var {
         const parsed = WallSearch.parse(search);
         const found = entries.filter(e => WallSearch.matches(e, parsed, tab));
-        return tab === "recent" ? WallSearch.recent(found, 40) : found;
+        return tab === "recent" ? WallSearch.recent(found, 40, Date.now() / 1000 - recentHours * 3600) : found;
     }
 
     // Pictures and videos go to Caelestia through yomichi's wallfx: its outline transition plays on its own layer

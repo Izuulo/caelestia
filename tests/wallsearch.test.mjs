@@ -82,10 +82,12 @@ test("kind words still work", () => {
     assert.equal(matches(entry({ type: "static" }), "video"), false);
 });
 
-test("recent: newest first, capped, entries without a time left out", () => {
+test("recent: newest first, capped, nothing older than the cutoff, entries without a time left out", () => {
     const es = [entry({ key: "a", mtime: 10 }), entry({ key: "b", mtime: 30 }), entry({ key: "c" }), entry({ key: "d", mtime: 20 })];
-    assert.deepEqual(plain(ctx.recent(es, 10)).map(e => e.key), ["b", "d", "a"]);
-    assert.deepEqual(plain(ctx.recent(es, 2)).map(e => e.key), ["b", "d"]);
+    assert.deepEqual(plain(ctx.recent(es, 10, 0)).map(e => e.key), ["b", "d", "a"]);
+    assert.deepEqual(plain(ctx.recent(es, 2, 0)).map(e => e.key), ["b", "d"]);
+    assert.deepEqual(plain(ctx.recent(es, 10, 20)).map(e => e.key), ["b", "d"]); // a is older than the cutoff
+    assert.deepEqual(plain(ctx.recent(es, 10, 31)), []);
     assert.deepEqual(es.map(e => e.key), ["a", "b", "c", "d"]); // the input keeps its order
 });
 

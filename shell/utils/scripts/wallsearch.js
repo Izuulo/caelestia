@@ -58,8 +58,8 @@ function matches(entry, parsed, tab) {
     return parsed.words.every(w => hay.includes(w));
 }
 
-// The Recent tab: what came in last. Newest first by the file's time (skwd's mtime, seconds), at most `limit`;
-// entries without a time (not known to skwd) are left out. Does not change the array it is given.
-function recent(entries, limit) {
-    return entries.filter(e => e.mtime > 0).sort((a, b) => b.mtime - a.mtime).slice(0, limit);
+// The Recent tab: only what came in lately. Newest first by the file's time (skwd's mtime, seconds), nothing older than
+// `since` (seconds), at most `limit`; entries without a time (not known to skwd) are left out. Does not change the array it is given.
+function recent(entries, limit, since) {
+    return entries.filter(e => e.mtime > 0 && e.mtime >= since).sort((a, b) => b.mtime - a.mtime).slice(0, limit);
 }
