@@ -81,7 +81,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         on: root.sceneOpen && !WallScene.target
         icon: WallScene.paused ? "pause_circle" : "tune"
-        label: WallScene.weId ? Tr.tr("Scene") : Tr.tr("Video")
+        label: WallScene.playingWeId ? Tr.tr("Scene") : Tr.tr("Video") // what plays, not the card right-clicked
         onClicked: root.sceneRequested()
     }
 

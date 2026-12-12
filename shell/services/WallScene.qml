@@ -52,6 +52,8 @@ Singleton {
     property var pending: ({}) // changes made before the settings were read: put on top of them when they arrive
     property bool pendingReset: false
     property bool restarting: false
+    // a change to the playing scene is waiting out the debounce: the panel already says it restarts
+    readonly property bool restartQueued: restartTimer.running && isPlaying
     readonly property var rows: SceneProps.rows(properties, values)
     // the panel's grid is keyed by name (a list of strings only changes when a setting is shown or hidden), so a
     // change of value updates a card in place instead of building the grid again

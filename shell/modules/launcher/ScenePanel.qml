@@ -135,7 +135,7 @@ Item {
                     width: parent.width
                     elide: Text.ElideRight
                     text: {
-                        if (WallScene.restarting)
+                        if (WallScene.restarting || WallScene.restartQueued)
                             return Tr.tr("Restarting the scene…");
                         if (!WallScene.fetched)
                             return Tr.tr("Reading its settings…");

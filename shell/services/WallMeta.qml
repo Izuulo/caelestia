@@ -182,7 +182,7 @@ Singleton {
     function toggleFavourite(entry: var): void {
         const fav = !entry.favourite;
         favProc.command = ["skwd", "wall", "set_favourite", JSON.stringify({
-                name: entry.key,
+                key: entry.key,
                 favourite: fav
             })];
         favProc.running = true;
