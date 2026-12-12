@@ -131,6 +131,7 @@ Singleton {
             Workshop.download(entry.key, true); // applied once skwd lists it (onDownloaded)
             return;
         }
+        WallScene.resume(); // tsukiyo: a paused player must run again before it is replaced
         const we = entry.type === "we";
         if (we ? !entry.weId : entry.type !== "static" && entry.type !== "video" || !entry.file)
             return;

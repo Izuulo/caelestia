@@ -85,6 +85,9 @@ power, settings, shortcuts, Tankobon and more. Details in [`spotlight/README.md`
 [Wallhaven](https://wallhaven.cc) or the Steam Workshop without leaving it (filters, ratings, a big preview with stats),
 and the **Recent** tab keeps what you've used in the last day.
 
+Right-click a wallpaper for its panel: favourite, delete, and a Wallpaper Engine scene's own options (clock, weather,
+colours, …) as Wallpaper Engine's app shows them. The **Scene** chip opens it for what's playing, with pause and sound.
+
 ### wallfx
 Wallpaper changes are animated: a line draws the new wallpaper's subject, fills it in, and the rest of the picture grows
 out of it. Crops follow the subject on each screen, so it stays in view on every monitor.
@@ -213,6 +216,9 @@ Log out and back in (or restart Hyprland) when it's done.
 | <kbd>Super</kbd>+<kbd>S</kbd> / <kbd>M</kbd> / <kbd>D</kbd> | scratchpad / music / chat workspace |
 | <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> · <kbd>Print</kbd> · <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> | region shot · screen shot · annotate |
 | <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> · <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | Caelestia's own launcher · sidebar |
+
+The wallpaper panel can be bound too: `qs -c caelestia ipc call scene togglePause` (also `pause`, `resume`, `panel`,
+`list`, `set <name> <value>`, `defaults`).
 
 The full list is in [`hypr/shared/binds-shared.lua`](hypr/shared/binds-shared.lua); Spotlight's guide reads the same file.
 

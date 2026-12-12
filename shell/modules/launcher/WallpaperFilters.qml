@@ -32,10 +32,13 @@ Item {
         }
     ]
 
+    property bool sceneOpen // tsukiyo: the Scene panel is open (ContentList)
+
     signal downloadRequested
     signal folderRequested
+    signal sceneRequested
 
-    implicitWidth: row.implicitWidth + Tokens.spacing.large + folder.implicitWidth + Tokens.spacing.small + download.implicitWidth
+    implicitWidth: row.implicitWidth + Tokens.spacing.large + (scene.visible ? scene.implicitWidth + Tokens.spacing.small : 0) + folder.implicitWidth + Tokens.spacing.small + download.implicitWidth
     implicitHeight: row.implicitHeight
 
     Row {
@@ -66,6 +69,20 @@ Item {
         icon: "download"
         label: Tr.tr("Get more")
         onClicked: root.downloadRequested()
+    }
+
+    // tsukiyo: the Scene panel (ScenePanel.qml) for the video / Wallpaper Engine scene playing now
+    FilterChip {
+        id: scene
+
+        visible: WallScene.active
+        anchors.right: folder.left
+        anchors.rightMargin: Tokens.spacing.small
+        anchors.verticalCenter: parent.verticalCenter
+        on: root.sceneOpen && !WallScene.target
+        icon: WallScene.paused ? "pause_circle" : "tune"
+        label: WallScene.weId ? Tr.tr("Scene") : Tr.tr("Video")
+        onClicked: root.sceneRequested()
     }
 
     // opens the wallpaper folder in the file manager

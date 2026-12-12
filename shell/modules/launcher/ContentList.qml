@@ -54,7 +54,7 @@ Item {
 
             PropertyChanges {
                 root.implicitWidth: Math.max(root.Tokens.sizes.launcher.itemWidth * 1.2, wallpaperList.implicitWidth, (filters.item?.implicitWidth ?? 0) + root.Tokens.padding.large * 2)
-                root.implicitHeight: root.Tokens.sizes.launcher.wallpaperHeight + (filters.active ? filters.implicitHeight + root.Tokens.padding.medium : 0)
+                root.implicitHeight: root.Tokens.sizes.launcher.wallpaperHeight + (filters.active ? filters.implicitHeight + root.Tokens.padding.medium : 0) + sceneArea.targetHeight
                 wallpaperList.active: true
                 filters.active: WallMeta.available
             }
@@ -163,10 +163,60 @@ Item {
         anchors.rightMargin: Tokens.padding.large
 
         sourceComponent: WallpaperFilters {
+            sceneOpen: WallScene.panelOpen
+            onSceneRequested: WallScene.openPlaying()
             onDownloadRequested: root.search.text = `${GlobalConfig.launcher.actionPrefix}download `
             onFolderRequested: {
                 Quickshell.execDetached(["xdg-open", Paths.wallsdir]);
                 root.screenState.launcher = false;
+            }
+        }
+    }
+
+    // tsukiyo: the wallpaper panel (ScenePanel.qml) unfolds between the filters and the strip: it grows with the drawer
+    // (same animation, so the strip slides down in step) and fades in; closing folds it away the same way.
+    Item {
+        id: sceneArea
+
+        readonly property bool open: WallScene.panelOpen && root.showWallpapers && (!!WallScene.target || WallScene.active)
+        readonly property real targetHeight: open && scenePanel.item ? scenePanel.item.implicitHeight + root.Tokens.padding.medium : 0
+
+        anchors.top: filters.active ? filters.bottom : parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: root.Tokens.padding.large
+        anchors.rightMargin: root.Tokens.padding.large
+
+        height: targetHeight
+        clip: true
+
+        Behavior on height {
+            enabled: root.screenState.launcher
+
+            Anim {}
+        }
+
+        Loader {
+            id: scenePanel
+
+            active: sceneArea.open || sceneArea.height > 0.5
+
+            y: root.Tokens.padding.medium + (sceneArea.open ? 0 : -root.Tokens.padding.large)
+            width: parent.width
+            opacity: sceneArea.open ? 1 : 0
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            Behavior on y {
+                Anim {}
+            }
+
+            sourceComponent: ScenePanel {
+                maxHeight: Math.max(160, root.maxHeight - root.Tokens.sizes.launcher.wallpaperHeight - (filters.active ? filters.implicitHeight : 0) - root.Tokens.padding.medium * 3)
             }
         }
     }
@@ -177,7 +227,7 @@ Item {
         asynchronous: true
         active: false
 
-        anchors.top: filters.active ? filters.bottom : parent.top
+        anchors.top: sceneArea.bottom
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
 
@@ -189,6 +239,12 @@ Item {
             panels: root.panels
             content: root.content
         }
+    }
+
+    // tsukiyo: the Scene panel closes with the strip
+    onShowWallpapersChanged: {
+        if (!showWallpapers)
+            WallScene.panelOpen = false;
     }
 
     Row {

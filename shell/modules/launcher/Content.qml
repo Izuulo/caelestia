@@ -152,6 +152,8 @@ Item {
                 return;
             if (list.showFace)
                 Spotlight.engine.closeFace();
+            else if (WallScene.panelOpen && list.showWallpapers)
+                WallScene.panelOpen = false; // tsukiyo: the Scene panel first, then the drawer
             else
                 root.screenState.launcher = false;
         }
